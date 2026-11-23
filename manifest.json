@@ -1,0 +1,10 @@
+{
+	"id": "mainframe-code",
+	"name": "Mainframe Code",
+	"version": "0.0.1",
+	"minAppVersion": "1.0.0",
+	"description": "Syntax highlighting and column guides for COBOL and JCL code blocks.",
+	"author": "",
+	"authorUrl": "",
+	"isDesktopOnly": false
+}
