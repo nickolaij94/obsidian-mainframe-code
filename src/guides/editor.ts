@@ -2,17 +2,16 @@ import { syntaxTree } from '@codemirror/language';
 import type { EditorState, Range } from '@codemirror/state';
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import type { Tree } from '@lezer/common';
-import { indicatorKind, lineClasses } from '../cobol/areas';
-import { cobolSegments } from '../cobol/segments';
+import { createHighlighter, type LineHighlighter } from '../highlight';
 import { guideClasses, langFromFence, type MainframeLang } from '../languages';
 import { FIT_SIZE_VAR, fitSizePx, horizontalPadding } from './fit';
 
 /**
  * Live Preview / Source mode: add a line class to every code line inside a
- * COBOL/JCL fenced block so styles.css can draw the column guides. COBOL
- * lines also get column-area and token marks (src/cobol/segments.ts) that
- * override the colours of Obsidian's built-in COBOL mode, so the editor
- * matches Reading view exactly.
+ * COBOL/JCL fenced block so styles.css can draw the column guides, plus
+ * token and column-area marks from the same line highlighter Reading view
+ * uses (src/highlight.ts). The marks override the colours of Obsidian's
+ * built-in COBOL mode, so the editor matches Reading view exactly.
  *
  * Obsidian's HyperMD syntax tree marks code block lines with nodes whose
  * names contain `HyperMD-codeblock-begin`, `HyperMD-codeblock-end` and
@@ -38,15 +37,17 @@ function markDeco(cls: string): Decoration {
 	return deco;
 }
 
-/** Line class plus, for COBOL, the column-area marks (see src/cobol/areas.ts). */
-function decorateLine(ranges: Range<Decoration>[], lang: MainframeLang, lineFrom: number, text: string) {
-	if (lang !== 'cobol') {
-		ranges.push(lineDeco(guideClasses(lang).join(' ')).range(lineFrom));
-		return;
-	}
-	const cls = [...guideClasses(lang), ...lineClasses(indicatorKind(text))].join(' ');
-	ranges.push(lineDeco(cls).range(lineFrom));
-	for (const seg of cobolSegments(text)) {
+/** Line class plus token and column-area marks for one code line. */
+function decorateLine(
+	ranges: Range<Decoration>[],
+	lang: MainframeLang,
+	highlighter: LineHighlighter,
+	lineFrom: number,
+	text: string,
+) {
+	const { segments, lineClasses } = highlighter.line(text);
+	ranges.push(lineDeco([...guideClasses(lang), ...lineClasses].join(' ')).range(lineFrom));
+	for (const seg of segments) {
 		ranges.push(markDeco(seg.cls).range(lineFrom + seg.from, lineFrom + seg.to));
 	}
 }
@@ -70,15 +71,22 @@ function classify(state: EditorState, tree: Tree, lineNo: number): LineKind {
 	return kind;
 }
 
-/** Language of the block that contains the line just before `lineNo`, or null if outside one. */
-function contextBefore(state: EditorState, tree: Tree, lineNo: number): MainframeLang | null | undefined {
+interface BlockContext {
+	/** undefined = inside a block of another language; null = outside any block. */
+	lang: MainframeLang | null | undefined;
+	/** Line number of the opening fence, when inside a block. */
+	beginLine: number;
+}
+
+/** The block that contains the line just before `lineNo`, if any. */
+function contextBefore(state: EditorState, tree: Tree, lineNo: number): BlockContext {
 	for (let n = lineNo - 1; n >= 1; n--) {
 		const kind = classify(state, tree, n);
-		if (kind === 'begin') return langFromFence(state.doc.line(n).text) ?? undefined;
-		if (kind === 'end' || kind === 'none') return null;
+		if (kind === 'begin') return { lang: langFromFence(state.doc.line(n).text) ?? undefined, beginLine: n };
+		if (kind === 'end' || kind === 'none') return { lang: null, beginLine: 0 };
 		// 'code' or 'empty': keep walking up to find the opening fence.
 	}
-	return null;
+	return { lang: null, beginLine: 0 };
 }
 
 function buildDecorations(view: EditorView): DecorationSet {
@@ -92,15 +100,28 @@ function buildDecorations(view: EditorView): DecorationSet {
 		const last = state.doc.lineAt(to).number;
 		if (first > last) continue;
 
-		// undefined = inside a block of another language; null = outside any block.
-		let lang = contextBefore(state, tree, first);
+		const context = contextBefore(state, tree, first);
+		let lang = context.lang;
+		let highlighter: LineHighlighter | null = null;
+		if (lang) {
+			highlighter = createHighlighter(lang);
+			// Drawing starts mid-block: replay earlier lines so stateful highlighters (JCL) are in sync.
+			if (highlighter.stateful) {
+				for (let n = context.beginLine + 1; n < first; n++) highlighter.line(state.doc.line(n).text);
+			}
+		}
+
 		for (let n = first; n <= last; n++) {
 			const kind = classify(state, tree, n);
 			const line = state.doc.line(n);
-			if (kind === 'begin') lang = langFromFence(line.text) ?? undefined;
-			else if (kind === 'end') lang = null;
-			else if (lang && (kind === 'code' || kind === 'empty')) {
-				decorateLine(ranges, lang, line.from, line.text);
+			if (kind === 'begin') {
+				lang = langFromFence(line.text) ?? undefined;
+				highlighter = lang ? createHighlighter(lang) : null;
+			} else if (kind === 'end') {
+				lang = null;
+				highlighter = null;
+			} else if (lang && highlighter && (kind === 'code' || kind === 'empty')) {
+				decorateLine(ranges, lang, highlighter, line.from, line.text);
 			}
 		}
 		lastLine = last;

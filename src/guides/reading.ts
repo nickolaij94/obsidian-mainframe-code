@@ -1,12 +1,12 @@
 import { MarkdownRenderChild, type MarkdownPostProcessor } from 'obsidian';
-import { isRendered, renderCobolBlock } from '../cobol/reading';
+import { isRendered, renderBlock } from '../render-block';
 import { guideClasses, langFromClassList, type MainframeLang } from '../languages';
 import { FIT_SIZE_VAR, fitSizePx, horizontalPadding } from './fit';
 
 /**
  * Reading view (and rendered widgets such as callouts in Live Preview):
  * mark COBOL/JCL `pre` elements so styles.css can draw the column guides,
- * keep their font small enough that 80 columns fit, and render COBOL with
+ * keep their font small enough that 80 columns fit, and render them with
  * the plugin's own highlighting.
  */
 export const readingViewGuides: MarkdownPostProcessor = (el, ctx) => {
@@ -15,7 +15,7 @@ export const readingViewGuides: MarkdownPostProcessor = (el, ctx) => {
 		const pre = code.parentElement;
 		if (!lang || !pre) return;
 		pre.classList.add(...guideClasses(lang));
-		if (lang === 'cobol') renderCobolBlock(code);
+		renderBlock(code, lang);
 		ctx.addChild(new CodeBlockChild(pre, code, lang));
 	});
 };
@@ -23,8 +23,8 @@ export const readingViewGuides: MarkdownPostProcessor = (el, ctx) => {
 /**
  * Lives as long as the rendered block:
  * - re-fits the font whenever the block's width changes;
- * - for COBOL, re-applies our highlighting if Obsidian's Prism pass
- *   (which runs after post-processors) replaces it.
+ * - re-applies our highlighting if Obsidian's Prism pass (which runs
+ *   after post-processors) replaces it.
  */
 class CodeBlockChild extends MarkdownRenderChild {
 	private resizeObserver: ResizeObserver | null = null;
@@ -42,14 +42,12 @@ class CodeBlockChild extends MarkdownRenderChild {
 		this.resizeObserver = new ResizeObserver(() => this.fit());
 		this.resizeObserver.observe(this.pre);
 
-		if (this.lang === 'cobol') {
-			this.mutationObserver = new MutationObserver(() => {
-				if (!isRendered(this.code)) renderCobolBlock(this.code);
-			});
-			this.mutationObserver.observe(this.code, { childList: true });
-			// In case Prism already ran between the post-processor and now.
-			renderCobolBlock(this.code);
-		}
+		this.mutationObserver = new MutationObserver(() => {
+			if (!isRendered(this.code)) renderBlock(this.code, this.lang);
+		});
+		this.mutationObserver.observe(this.code, { childList: true });
+		// In case Prism already ran between the post-processor and now.
+		renderBlock(this.code, this.lang);
 	}
 
 	onunload() {

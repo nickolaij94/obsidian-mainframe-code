@@ -91,80 +91,109 @@ body {
 }
 
 /*
- * ---------- COBOL highlighting (Phase 2) ----------
+ * ---------- Highlighting (COBOL: Phase 2, JCL: Phase 3) ----------
  *
- * Both views get the same classes from src/cobol/segments.ts: spans in
- * Reading view, mark decorations in the editor. Token classes are
- * mfc-t-<style>; area classes are mfc-seq / mfc-ind / mfc-id.
+ * Both views get the same classes from the line highlighters in
+ * src/highlight.ts: spans in Reading view, mark decorations in the editor.
+ * Token classes are mfc-t-<style>; area classes are mfc-seq / mfc-ind / mfc-id.
+ * .mfc-guides is on the Reading view <pre> and on each editor line.
  *
  * In the editor, Obsidian's own COBOL mode still wraps text in cm-* spans,
  * nested either inside or outside our marks. Each rule therefore also
- * colours `span` descendants, and the doubled .mfc-cobol (0,3,1) beats
+ * colours `span` descendants, and the doubled .mfc-guides (0,3,1) beats
  * Obsidian's strongest token rule (0,2,1). Area rules are stronger again.
  *
  * Colours are the theme's code colours, so light/dark and themes just work.
  */
 
 /* Tokens */
-.mfc-cobol.mfc-cobol .mfc-t-plain,
-.mfc-cobol.mfc-cobol .mfc-t-plain span { color: var(--code-normal); }
+.mfc-guides.mfc-guides .mfc-t-plain,
+.mfc-guides.mfc-guides .mfc-t-plain span { color: var(--code-normal); }
 
-.mfc-cobol.mfc-cobol .mfc-t-keyword,
-.mfc-cobol.mfc-cobol .mfc-t-keyword span { color: var(--code-keyword); }
+.mfc-guides.mfc-guides .mfc-t-keyword,
+.mfc-guides.mfc-guides .mfc-t-keyword span { color: var(--code-keyword); }
 
-.mfc-cobol.mfc-cobol .mfc-t-builtin,
-.mfc-cobol.mfc-cobol .mfc-t-builtin span { color: var(--code-function); }
+.mfc-guides.mfc-guides .mfc-t-builtin,
+.mfc-guides.mfc-guides .mfc-t-builtin span { color: var(--code-function); }
 
-.mfc-cobol.mfc-cobol .mfc-t-atom,
-.mfc-cobol.mfc-cobol .mfc-t-atom span,
-.mfc-cobol.mfc-cobol .mfc-t-number,
-.mfc-cobol.mfc-cobol .mfc-t-number span { color: var(--code-value); }
+.mfc-guides.mfc-guides .mfc-t-atom,
+.mfc-guides.mfc-guides .mfc-t-atom span,
+.mfc-guides.mfc-guides .mfc-t-number,
+.mfc-guides.mfc-guides .mfc-t-number span { color: var(--code-value); }
 
-.mfc-cobol.mfc-cobol .mfc-t-string,
-.mfc-cobol.mfc-cobol .mfc-t-string span { color: var(--code-string); }
+.mfc-guides.mfc-guides .mfc-t-string,
+.mfc-guides.mfc-guides .mfc-t-string span { color: var(--code-string); }
 
-.mfc-cobol.mfc-cobol .mfc-t-comment,
-.mfc-cobol.mfc-cobol .mfc-t-comment span { color: var(--code-comment); }
+.mfc-guides.mfc-guides .mfc-t-comment,
+.mfc-guides.mfc-guides .mfc-t-comment span { color: var(--code-comment); }
 
 /* The mode tags the period as "link"; it is punctuation. */
-.mfc-cobol.mfc-cobol .mfc-t-link,
-.mfc-cobol.mfc-cobol .mfc-t-link span { color: var(--code-punctuation); }
+.mfc-guides.mfc-guides .mfc-t-link,
+.mfc-guides.mfc-guides .mfc-t-link span { color: var(--code-punctuation); }
+
+/* JCL-only tokens (src/jcl/highlighter.ts) */
+.mfc-guides.mfc-guides .mfc-t-slashes,
+.mfc-guides.mfc-guides .mfc-t-slashes span,
+.mfc-guides.mfc-guides .mfc-t-punct,
+.mfc-guides.mfc-guides .mfc-t-punct span { color: var(--code-punctuation); }
+
+.mfc-guides.mfc-guides .mfc-t-name,
+.mfc-guides.mfc-guides .mfc-t-name span { color: var(--code-function); }
+
+.mfc-guides.mfc-guides .mfc-t-op,
+.mfc-guides.mfc-guides .mfc-t-op span { color: var(--code-keyword); }
+
+.mfc-guides.mfc-guides .mfc-t-param,
+.mfc-guides.mfc-guides .mfc-t-param span { color: var(--code-property); }
+
+.mfc-guides.mfc-guides .mfc-t-symbol,
+.mfc-guides.mfc-guides .mfc-t-symbol span { color: var(--code-tag); }
+
+.mfc-guides.mfc-guides .mfc-t-delim,
+.mfc-guides.mfc-guides .mfc-t-delim span {
+	color: var(--code-important);
+	font-weight: bold;
+}
+
+/* In-stream data (after DD * / DD DATA): records, not JCL. */
+.mfc-guides.mfc-guides .mfc-t-data,
+.mfc-guides.mfc-guides .mfc-t-data span { color: var(--text-muted); }
 
 /* Editor only: undo the link and heading looks Obsidian gives cm-link / cm-header. */
-.mfc-cobol.mfc-cobol span.cm-link {
+.mfc-guides.mfc-guides span.cm-link {
 	text-decoration: none;
 	cursor: text;
 }
 
-.mfc-cobol.mfc-cobol span.cm-header,
-.mfc-cobol.mfc-cobol span.cm-def {
+.mfc-guides.mfc-guides span.cm-header,
+.mfc-guides.mfc-guides span.cm-def {
 	font-weight: inherit;
 	font-size: inherit;
 }
 
 /* Areas */
-.mfc-cobol.mfc-cobol span.mfc-seq.mfc-seq,
-.mfc-cobol.mfc-cobol .mfc-seq.mfc-seq span,
-.mfc-cobol.mfc-cobol span.mfc-id.mfc-id,
-.mfc-cobol.mfc-cobol .mfc-id.mfc-id span {
+.mfc-guides.mfc-guides span.mfc-seq.mfc-seq,
+.mfc-guides.mfc-guides .mfc-seq.mfc-seq span,
+.mfc-guides.mfc-guides span.mfc-id.mfc-id,
+.mfc-guides.mfc-guides .mfc-id.mfc-id span {
 	color: var(--text-faint);
 	font-weight: normal;
 }
 
-.mfc-cobol.mfc-cobol span.mfc-ind-comment.mfc-ind-comment,
-.mfc-cobol.mfc-cobol .mfc-ind-comment.mfc-ind-comment span {
+.mfc-guides.mfc-guides span.mfc-ind-comment.mfc-ind-comment,
+.mfc-guides.mfc-guides .mfc-ind-comment.mfc-ind-comment span {
 	color: var(--code-comment);
 }
 
 /* Continuation (-) and debugging (D) indicators stand out. */
-.mfc-cobol.mfc-cobol span.mfc-ind-continuation.mfc-ind-continuation,
-.mfc-cobol.mfc-cobol .mfc-ind-continuation.mfc-ind-continuation span {
+.mfc-guides.mfc-guides span.mfc-ind-continuation.mfc-ind-continuation,
+.mfc-guides.mfc-guides .mfc-ind-continuation.mfc-ind-continuation span {
 	color: var(--code-important);
 	font-weight: bold;
 }
 
-.mfc-cobol.mfc-cobol span.mfc-ind-debug.mfc-ind-debug,
-.mfc-cobol.mfc-cobol .mfc-ind-debug.mfc-ind-debug span {
+.mfc-guides.mfc-guides span.mfc-ind-debug.mfc-ind-debug,
+.mfc-guides.mfc-guides .mfc-ind-debug.mfc-ind-debug span {
 	color: var(--code-tag);
 	font-weight: bold;
 }
