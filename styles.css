@@ -1,8 +1,56 @@
 /*
+ * Mainframe Code – column guides.
+ *
+ * Code blocks use a monospace font, so 1ch = one column. Each guide is a 1px
+ * background image positioned at Nch, i.e. on the boundary after column N.
+ * background-origin: content-box makes positions start where the text
+ * starts, so the left padding of Reading view `code` and editor lines does
+ * not shift the guides.
+ *
+ * Reading view: classes go on <pre> (src/guides/reading.ts).
+ * Live Preview / Source: classes go on each .cm-line (src/guides/editor.ts).
+ */
 
-This CSS file will be included with your plugin, and
-available in the app when your plugin is enabled.
+body {
+	--mfc-guide-color: color-mix(in srgb, var(--text-faint) 55%, transparent);
+	--mfc-guide-width: 1px;
+	--mfc-guide: linear-gradient(var(--mfc-guide-color), var(--mfc-guide-color));
+}
 
-If your plugin does not need CSS, delete this file.
+/* ---------- Shared guide layout ---------- */
 
-*/
+.markdown-rendered pre.mfc-guides > code,
+.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock.mfc-guides {
+	background-repeat: no-repeat;
+	background-size: var(--mfc-guide-width) 100%;
+	background-origin: content-box;
+}
+
+/* COBOL fixed format: after col 6 (sequence), 7 (indicator), 11 (Area A), 72 (end of Area B). */
+.markdown-rendered pre.mfc-cobol > code,
+.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock.mfc-cobol {
+	background-image: var(--mfc-guide), var(--mfc-guide), var(--mfc-guide), var(--mfc-guide);
+	background-position: 6ch 0, 7ch 0, 11ch 0, 72ch 0;
+}
+
+/* JCL: after col 2 (//), 10 (name), 16 (continuation limit), 71 and 72 (continuation column). */
+.markdown-rendered pre.mfc-jcl > code,
+.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock.mfc-jcl {
+	background-image: var(--mfc-guide), var(--mfc-guide), var(--mfc-guide), var(--mfc-guide), var(--mfc-guide);
+	background-position: 2ch 0, 10ch 0, 16ch 0, 71ch 0, 72ch 0;
+}
+
+/* ---------- Reading view: no wrapping, scroll sideways instead ---------- */
+
+.markdown-rendered pre.mfc-guides {
+	white-space: pre;
+	overflow-x: auto;
+}
+
+.markdown-rendered pre.mfc-guides > code {
+	display: block;
+	white-space: pre;
+	/* Grow with the longest line so the guides continue while scrolling. */
+	width: max-content;
+	min-width: 100%;
+}
