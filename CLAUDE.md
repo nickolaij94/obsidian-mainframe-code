@@ -4,7 +4,7 @@ Obsidian plugin that adds syntax highlighting and column guide lines to ` ```cob
 
 - **Plan and research:** [docs/PLAN.md](docs/PLAN.md). Read it before starting work; follow its phases in order. The original lives in the author's main vault, but this repo copy is the working version.
 - **Template conventions** (build, lint, manifest rules, release): @AGENTS.md
-- **Current phase:** 0 – Setup and spike. Record findings in `docs/phase0-notes.md`.
+- **Current phase:** 1 – Column guides. Phase 0 findings (node names, DOM classes, layout facts): [docs/phase0-notes.md](docs/phase0-notes.md). Read it before touching the editor code.
 
 ## Layout
 
