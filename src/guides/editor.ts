@@ -1,13 +1,18 @@
 import { syntaxTree } from '@codemirror/language';
-import { RangeSetBuilder, type EditorState } from '@codemirror/state';
+import type { EditorState, Range } from '@codemirror/state';
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import type { Tree } from '@lezer/common';
+import { indicatorKind, lineClasses } from '../cobol/areas';
+import { cobolSegments } from '../cobol/segments';
 import { guideClasses, langFromFence, type MainframeLang } from '../languages';
 import { FIT_SIZE_VAR, fitSizePx, horizontalPadding } from './fit';
 
 /**
  * Live Preview / Source mode: add a line class to every code line inside a
- * COBOL/JCL fenced block so styles.css can draw the column guides.
+ * COBOL/JCL fenced block so styles.css can draw the column guides. COBOL
+ * lines also get column-area and token marks (src/cobol/segments.ts) that
+ * override the colours of Obsidian's built-in COBOL mode, so the editor
+ * matches Reading view exactly.
  *
  * Obsidian's HyperMD syntax tree marks code block lines with nodes whose
  * names contain `HyperMD-codeblock-begin`, `HyperMD-codeblock-end` and
@@ -17,10 +22,34 @@ import { FIT_SIZE_VAR, fitSizePx, horizontalPadding } from './fit';
 
 type LineKind = 'begin' | 'end' | 'code' | 'empty' | 'none';
 
-const lineDecorations: Record<MainframeLang, Decoration> = {
-	cobol: Decoration.line({ class: guideClasses('cobol').join(' ') }),
-	jcl: Decoration.line({ class: guideClasses('jcl').join(' ') }),
-};
+/** Decorations are immutable, so build each distinct one once. */
+const lineDecoCache = new Map<string, Decoration>();
+const markDecoCache = new Map<string, Decoration>();
+
+function lineDeco(cls: string): Decoration {
+	let deco = lineDecoCache.get(cls);
+	if (!deco) lineDecoCache.set(cls, (deco = Decoration.line({ class: cls })));
+	return deco;
+}
+
+function markDeco(cls: string): Decoration {
+	let deco = markDecoCache.get(cls);
+	if (!deco) markDecoCache.set(cls, (deco = Decoration.mark({ class: cls })));
+	return deco;
+}
+
+/** Line class plus, for COBOL, the column-area marks (see src/cobol/areas.ts). */
+function decorateLine(ranges: Range<Decoration>[], lang: MainframeLang, lineFrom: number, text: string) {
+	if (lang !== 'cobol') {
+		ranges.push(lineDeco(guideClasses(lang).join(' ')).range(lineFrom));
+		return;
+	}
+	const cls = [...guideClasses(lang), ...lineClasses(indicatorKind(text))].join(' ');
+	ranges.push(lineDeco(cls).range(lineFrom));
+	for (const seg of cobolSegments(text)) {
+		ranges.push(markDeco(seg.cls).range(lineFrom + seg.from, lineFrom + seg.to));
+	}
+}
 
 function classify(state: EditorState, tree: Tree, lineNo: number): LineKind {
 	const line = state.doc.line(lineNo);
@@ -53,7 +82,7 @@ function contextBefore(state: EditorState, tree: Tree, lineNo: number): Mainfram
 }
 
 function buildDecorations(view: EditorView): DecorationSet {
-	const builder = new RangeSetBuilder<Decoration>();
+	const ranges: Range<Decoration>[] = [];
 	const { state } = view;
 	const tree = syntaxTree(state);
 	let lastLine = 0;
@@ -71,12 +100,13 @@ function buildDecorations(view: EditorView): DecorationSet {
 			if (kind === 'begin') lang = langFromFence(line.text) ?? undefined;
 			else if (kind === 'end') lang = null;
 			else if (lang && (kind === 'code' || kind === 'empty')) {
-				builder.add(line.from, line.from, lineDecorations[lang]);
+				decorateLine(ranges, lang, line.from, line.text);
 			}
 		}
 		lastLine = last;
 	}
-	return builder.finish();
+	// sort = true: line and mark decorations at the same position need CodeMirror's ordering.
+	return Decoration.set(ranges, true);
 }
 
 export const editorGuides = ViewPlugin.fromClass(
