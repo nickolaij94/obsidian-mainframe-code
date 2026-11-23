@@ -3,6 +3,7 @@ import { RangeSetBuilder, type EditorState } from '@codemirror/state';
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import type { Tree } from '@lezer/common';
 import { guideClasses, langFromFence, type MainframeLang } from '../languages';
+import { FIT_SIZE_VAR, fitSizePx, horizontalPadding } from './fit';
 
 /**
  * Live Preview / Source mode: add a line class to every code line inside a
@@ -81,19 +82,46 @@ function buildDecorations(view: EditorView): DecorationSet {
 export const editorGuides = ViewPlugin.fromClass(
 	class {
 		decorations: DecorationSet;
+		private lastFit = '';
 
-		constructor(view: EditorView) {
+		constructor(private readonly view: EditorView) {
 			this.decorations = buildDecorations(view);
+			this.requestFit();
 		}
 
 		update(update: ViewUpdate) {
-			if (
-				update.docChanged ||
-				update.viewportChanged ||
-				syntaxTree(update.startState) !== syntaxTree(update.state)
-			) {
+			const treeChanged = syntaxTree(update.startState) !== syntaxTree(update.state);
+			if (update.docChanged || update.viewportChanged || treeChanged) {
 				this.decorations = buildDecorations(update.view);
 			}
+			if (update.docChanged || update.viewportChanged || update.geometryChanged || treeChanged) {
+				this.requestFit();
+			}
+		}
+
+		destroy() {
+			this.view.scrollDOM.style.removeProperty(FIT_SIZE_VAR);
+		}
+
+		/** Measure (read phase) and set the shrink-to-fit font size (write phase). */
+		private requestFit() {
+			this.view.requestMeasure({
+				key: this,
+				read: (view) => {
+					const line = view.contentDOM.querySelector<HTMLElement>('.cm-line.mfc-guides');
+					if (!line) return null;
+					return fitSizePx(line.clientWidth - horizontalPadding(line), line);
+				},
+				write: (px, view) => {
+					if (px === null) return;
+					const value = `${px}px`;
+					if (value === this.lastFit) return;
+					this.lastFit = value;
+					view.scrollDOM.setCssProps({ [FIT_SIZE_VAR]: value });
+					// Line heights change with the font size; let CodeMirror re-measure.
+					view.requestMeasure();
+				},
+			});
 		}
 	},
 	{ decorations: (v) => v.decorations },

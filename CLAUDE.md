@@ -4,7 +4,7 @@ Obsidian plugin that adds syntax highlighting and column guide lines to ` ```cob
 
 - **Plan and research:** [docs/PLAN.md](docs/PLAN.md). Read it before starting work; follow its phases in order. The original lives in the author's main vault, but this repo copy is the working version.
 - **Template conventions** (build, lint, manifest rules, release): @AGENTS.md
-- **Current phase:** 2 – COBOL highlighting. Phase 1 (column guides) works in all three views with the default theme; still to check with AnuPpuccin. Guide test note: `Samples/Guide check.md` in the dev vault. Phase 0 findings (node names, DOM classes, layout facts): [docs/phase0-notes.md](docs/phase0-notes.md). Read it before touching the editor code.
+- **Current phase:** 2 – COBOL highlighting. Phase 1 (column guides) is done: checked in all three views with the default theme and AnuPpuccin. COBOL/JCL lines never wrap; in narrow views the code font shrinks so 80 columns fit (`src/guides/fit.ts`, min 9px) — the user chose this over sideways scrolling in the editor. Guide test note: `Samples/Guide check.md` in the dev vault. Phase 0 findings (node names, DOM classes, layout facts): [docs/phase0-notes.md](docs/phase0-notes.md). Read it before touching the editor code.
 
 ## Layout
 

@@ -40,17 +40,52 @@ body {
 	background-position: 2ch 0, 10ch 0, 16ch 0, 71ch 0, 72ch 0;
 }
 
-/* ---------- Reading view: no wrapping, scroll sideways instead ---------- */
+/*
+ * ---------- Never wrap: column structure beats theme and app settings ----------
+ *
+ * A wrapped line breaks the column model, so COBOL/JCL lines never wrap,
+ * whatever the theme or the "Wrap long lines" setting says. The doubled
+ * class (.mfc-guides.mfc-guides) raises specificity so theme rules that set
+ * white-space on code blocks don't win.
+ */
 
-.markdown-rendered pre.mfc-guides {
+/* Reading view: the block scrolls sideways. */
+.markdown-rendered pre.mfc-guides.mfc-guides {
 	white-space: pre;
 	overflow-x: auto;
 }
 
-.markdown-rendered pre.mfc-guides > code {
+.markdown-rendered pre.mfc-guides.mfc-guides > code {
 	display: block;
 	white-space: pre;
+	word-break: normal;
+	overflow-wrap: normal;
 	/* Grow with the longest line so the guides continue while scrolling. */
 	width: max-content;
 	min-width: 100%;
+}
+
+/*
+ * Editor: lines never wrap. Shrink-to-fit (below) keeps 80 columns inside
+ * the line; anything past column 80 overflows visibly. contain: inline-size
+ * stops a long line from widening the whole editor.
+ */
+.markdown-source-view.mod-cm6 .cm-content .cm-line.HyperMD-codeblock.mfc-guides.mfc-guides {
+	white-space: pre;
+	word-break: normal;
+	overflow-wrap: normal;
+	contain: inline-size;
+}
+
+/*
+ * ---------- Shrink to fit ----------
+ *
+ * --mfc-fit-size is the font size at which 80 columns fit (set by
+ * src/guides/fit.ts). min() keeps the theme's code size when there is room.
+ * Obsidian sets var(--code-size) on these same elements, so ems resolve the
+ * same way and nothing changes in a wide window.
+ */
+.markdown-rendered pre.mfc-guides.mfc-guides > code,
+.markdown-source-view.mod-cm6 .cm-content .cm-line.HyperMD-codeblock.mfc-guides.mfc-guides {
+	font-size: min(var(--code-size), var(--mfc-fit-size, 100vw));
 }
