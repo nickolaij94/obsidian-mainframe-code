@@ -26,6 +26,40 @@ export const DEFAULT_SETTINGS: MainframeCodeSettings = {
 	jclAliases: '',
 };
 
+/**
+ * Validate settings read from data.json (or written by a control). The file
+ * can be edited by hand or arrive through sync, so nothing in it is trusted:
+ * unknown keys are dropped, wrong types fall back to defaults, numbers are
+ * clamped to the slider ranges, and the colour must be a hex colour before
+ * it reaches CSS.
+ */
+export function sanitizeSettings(raw: unknown): MainframeCodeSettings {
+	const data = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+	const bool = (key: keyof MainframeCodeSettings, fallback: boolean) =>
+		typeof data[key] === 'boolean' ? data[key] : fallback;
+	const num = (key: keyof MainframeCodeSettings, fallback: number, min: number, max: number) => {
+		const v = data[key];
+		return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
+	};
+	const str = (key: keyof MainframeCodeSettings, fallback: string, maxLength: number) => {
+		const v = data[key];
+		return typeof v === 'string' ? v.slice(0, maxLength) : fallback;
+	};
+	const d = DEFAULT_SETTINGS;
+	const color = str('guideColor', d.guideColor, 9);
+	return {
+		cobolGuides: bool('cobolGuides', d.cobolGuides),
+		jclGuides: bool('jclGuides', d.jclGuides),
+		guideOpacity: num('guideOpacity', d.guideOpacity, 10, 100),
+		useCustomGuideColor: bool('useCustomGuideColor', d.useCustomGuideColor),
+		guideColor: /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color) ? color : d.guideColor,
+		shrinkToFit: bool('shrinkToFit', d.shrinkToFit),
+		minFontSize: num('minFontSize', d.minFontSize, 6, 14),
+		cobolAliases: str('cobolAliases', d.cobolAliases, 500),
+		jclAliases: str('jclAliases', d.jclAliases, 500),
+	};
+}
+
 /** Split a comma/space separated list of fence names. */
 export function parseAliases(list: string): string[] {
 	return list

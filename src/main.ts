@@ -4,7 +4,7 @@ import { createEditorGuides } from './guides/editor';
 import { clearFitCache, setMinFitPx } from './guides/fit';
 import { readingViewGuides } from './guides/reading';
 import { configureLanguages } from './languages';
-import { DEFAULT_SETTINGS, MainframeCodeSettingTab, type MainframeCodeSettings } from './settings';
+import { DEFAULT_SETTINGS, MainframeCodeSettingTab, type MainframeCodeSettings, sanitizeSettings } from './settings';
 
 export default class MainframeCodePlugin extends Plugin {
 	settings: MainframeCodeSettings = { ...DEFAULT_SETTINGS };
@@ -32,7 +32,8 @@ export default class MainframeCodePlugin extends Plugin {
 	}
 
 	async loadSettings() {
-		this.settings = { ...DEFAULT_SETTINGS, ...((await this.loadData()) as Partial<MainframeCodeSettings> | null) };
+		// data.json is untrusted (hand edits, sync): validate every field.
+		this.settings = sanitizeSettings(await this.loadData());
 	}
 
 	/** Apply changed settings everywhere: CSS variables now, open notes shortly after. */
@@ -41,9 +42,15 @@ export default class MainframeCodePlugin extends Plugin {
 		this.refreshViews();
 	}
 
+	/** Settings as applied: always validated, whatever wrote them. */
+	private get safeSettings(): MainframeCodeSettings {
+		return sanitizeSettings(this.settings);
+	}
+
 	private applyGlobalSettings() {
-		configureLanguages(this.settings);
-		setMinFitPx(this.settings.minFontSize);
+		const s = this.safeSettings;
+		configureLanguages(s);
+		setMinFitPx(s.minFontSize);
 		for (const doc of this.documents) this.applyBodySettings(doc.body);
 	}
 
@@ -79,7 +86,7 @@ export default class MainframeCodePlugin extends Plugin {
 	}
 
 	private applyBodySettings(body: HTMLElement) {
-		const s = this.settings;
+		const s = this.safeSettings;
 		body.toggleClass('mfc-no-fit', !s.shrinkToFit);
 		body.setCssProps({ '--mfc-guide-opacity': `${s.guideOpacity}%` });
 		if (s.useCustomGuideColor) body.setCssProps({ '--mfc-guide-base': s.guideColor });

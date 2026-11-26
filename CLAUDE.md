@@ -18,6 +18,8 @@ Obsidian plugin that adds syntax highlighting and column guide lines to ` ```cob
 
 - **Phase 4 (settings and polish) – done.** Declarative settings tab (`src/settings.ts`, Obsidian 1.13+ API, so `minAppVersion` is 1.13.0): guides per language, guide strength/colour, shrink to fit + minimum size, extra fence names. ` ```cobol-free ` = COBOL colours without columns (`src/cobol/free.ts`). Body-level settings (guide colour/strength, `mfc-no-fit`) are applied to **every window's** body, because since Obsidian 1.15 Settings opens in its own window and `activeDocument` would point there. README has real screenshots in `docs/screenshots/`.
 
+- **Security review (2026-11-26):** settings from `data.json` are untrusted and go through `sanitizeSettings` (`src/settings.ts`) on load and on every apply; keep it that way for new settings. CI actions are pinned to commit SHAs. Remaining dev-only advisories and open decisions (commit email, personal paths in docs, GitHub security features) are in the vault note "COBOL-JCL Plugin - Security Review".
+
 ## Layout
 
 - `src/main.ts` – plugin entry.
