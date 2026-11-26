@@ -1,4 +1,4 @@
-# Mainframe Code
+# Mainframe Code Blocks
 
 Syntax highlighting and column guides for **COBOL** and **JCL** code blocks in [Obsidian](https://obsidian.md).
 
@@ -67,7 +67,7 @@ You can add more fence names in the settings.
 
 ## Settings
 
-![Mainframe Code settings](docs/screenshots/settings.png)
+![Mainframe Code Blocks settings](docs/screenshots/settings.png)
 
 | Setting                      | Default             |                                                               |
 | ---------------------------- | ------------------- | ------------------------------------------------------------- |
@@ -82,9 +82,9 @@ You can add more fence names in the settings.
 
 Until the plugin is in the Community plugins directory:
 
-1. Download `main.js`, `manifest.json` and `styles.css` from the latest [release](https://github.com/nickolaij94/mainframe-code/releases).
+1. Download `main.js`, `manifest.json` and `styles.css` from the latest [release](https://github.com/nickolaij94/obsidian-mainframe-code/releases).
 2. Put them in `<your vault>/.obsidian/plugins/mainframe-code/`.
-3. In Obsidian, open **Settings → Community plugins**, then enable **Mainframe Code**.
+3. In Obsidian, open **Settings → Community plugins**, then enable **Mainframe Code Blocks**.
 
 ## Development
 

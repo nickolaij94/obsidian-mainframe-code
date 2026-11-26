@@ -1,6 +1,6 @@
 {
 	"id": "mainframe-code",
-	"name": "Mainframe Code",
+	"name": "Mainframe Code Blocks",
 	"version": "0.0.1",
 	"minAppVersion": "1.13.0",
 	"description": "Syntax highlighting and column guides for COBOL and JCL code blocks, matching in Reading view, Live Preview and Source mode.",

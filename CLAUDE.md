@@ -1,8 +1,9 @@
-# Mainframe Code (Obsidian plugin)
+# Mainframe Code Blocks (Obsidian plugin)
 
 Obsidian plugin that adds syntax highlighting and column guide lines to ` ```cobol ` and ` ```jcl ` fenced code blocks.
 
 - **Plan and research:** [docs/PLAN.md](docs/PLAN.md). Read it before starting work; follow its phases in order. The original lives in the author's main vault, but this repo copy is the working version.
+- **Names:** GitHub repo `nickolaij94/obsidian-mainframe-code` (private until release); plugin name "Mainframe Code Blocks", plugin id `mainframe-code` (the id is the vault folder name; never change it after release). Local paths are in `CLAUDE.local.md` (not in git).
 - **Template conventions** (build, lint, manifest rules, release): @AGENTS.md
 - **Phase 0 findings** (syntax-tree node names, DOM classes, layout facts): [docs/phase0-notes.md](docs/phase0-notes.md). Read before touching the editor code.
 
