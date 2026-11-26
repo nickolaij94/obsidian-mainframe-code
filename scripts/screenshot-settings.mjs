@@ -11,9 +11,9 @@ const conn = async (t) => {
   return { ws, send, ev };
 };
 const m = await conn(main);
-const saved = await m.ev(`(() => { const p = app.plugins.plugins['mainframe-code']; const b = JSON.stringify(p.settings);
+const saved = await m.ev(`(() => { const p = app.plugins.plugins['mainframe-code-blocks']; const b = JSON.stringify(p.settings);
   p.settings = { ...p.settings, guideOpacity: 55, useCustomGuideColor: false }; p.applySettings(); return b; })()`);
-await m.ev(`(async () => { app.setting.open(); await new Promise(r => setTimeout(r, 800)); app.setting.openTabById('mainframe-code'); await new Promise(r => setTimeout(r, 800)); return true; })()`);
+await m.ev(`(async () => { app.setting.open(); await new Promise(r => setTimeout(r, 800)); app.setting.openTabById('mainframe-code-blocks'); await new Promise(r => setTimeout(r, 800)); return true; })()`);
 const settingsTarget = (await (await fetch('http://127.0.0.1:9222/json')).json()).find(t => t.type === 'page' && t.title.startsWith('Settings'));
 const s = await conn(settingsTarget);
 await s.send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 820, deviceScaleFactor: 2, mobile: false });
@@ -23,5 +23,5 @@ const { result } = await s.send('Page.captureScreenshot', { format: 'png' });
 writeFileSync(process.argv[2], Buffer.from(result.data, 'base64'));
 await s.send('Emulation.clearDeviceMetricsOverride');
 console.log('saved');
-await m.ev(`(() => { const p = app.plugins.plugins['mainframe-code']; p.settings = JSON.parse(${JSON.stringify(saved)}); p.applySettings(); return true; })()`);
+await m.ev(`(() => { const p = app.plugins.plugins['mainframe-code-blocks']; p.settings = JSON.parse(${JSON.stringify(saved)}); p.applySettings(); return true; })()`);
 m.ws.close(); s.ws.close();

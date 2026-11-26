@@ -83,7 +83,7 @@ You can add more fence names in the settings.
 Until the plugin is in the Community plugins directory:
 
 1. Download `main.js`, `manifest.json` and `styles.css` from the latest [release](https://github.com/nickolaij94/obsidian-mainframe-code/releases).
-2. Put them in `<your vault>/.obsidian/plugins/mainframe-code/`.
+2. Put them in `<your vault>/.obsidian/plugins/mainframe-code-blocks/`.
 3. In Obsidian, open **Settings → Community plugins**, then enable **Mainframe Code Blocks**.
 
 ## Development

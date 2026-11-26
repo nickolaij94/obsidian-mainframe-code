@@ -102,7 +102,7 @@ await evaluate(`(() => { app.setting.close(); return true; })()`);
 await sleep(800);
 // Use default settings for the shots, in memory only (not saved); restored at the end.
 const saved = await evaluate(`(() => {
-	const p = app.plugins.plugins['mainframe-code'];
+	const p = app.plugins.plugins['mainframe-code-blocks'];
 	const before = JSON.stringify(p.settings);
 	p.settings = { ...p.settings, cobolGuides: true, jclGuides: true, guideOpacity: 55, useCustomGuideColor: false, shrinkToFit: true, minFontSize: 9 };
 	p.applySettings();
@@ -131,7 +131,7 @@ if (want('narrow')) {
 	await setSize(1280, 1000);
 }
 if (want('settings')) {
-	await evaluate(`(async () => { app.setting.open(); app.setting.openTabById('mainframe-code'); return true; })()`);
+	await evaluate(`(async () => { app.setting.open(); app.setting.openTabById('mainframe-code-blocks'); return true; })()`);
 	await sleep(1200);
 	const rect = await evaluate(`(() => { const r = document.querySelector('.modal.mod-settings').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
 	await shot('settings.png', rect, 0);
@@ -139,7 +139,7 @@ if (want('settings')) {
 }
 
 await evaluate(`(() => {
-	const p = app.plugins.plugins['mainframe-code'];
+	const p = app.plugins.plugins['mainframe-code-blocks'];
 	p.settings = JSON.parse(${JSON.stringify(saved)});
 	p.applySettings();
 	return true;

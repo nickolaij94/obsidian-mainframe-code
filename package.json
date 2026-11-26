@@ -1,5 +1,5 @@
 {
-	"name": "mainframe-code",
+	"name": "mainframe-code-blocks",
 	"version": "0.0.1",
 	"description": "COBOL and JCL highlighting and column guides for Obsidian code blocks",
 	"main": "main.js",

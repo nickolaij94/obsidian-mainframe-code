@@ -3,7 +3,7 @@
 Obsidian plugin that adds syntax highlighting and column guide lines to ` ```cobol ` and ` ```jcl ` fenced code blocks.
 
 - **Plan and research:** [docs/PLAN.md](docs/PLAN.md). Read it before starting work; follow its phases in order. The original lives in the author's main vault, but this repo copy is the working version.
-- **Names:** GitHub repo `nickolaij94/obsidian-mainframe-code` (private until release); plugin name "Mainframe Code Blocks", plugin id `mainframe-code` (the id is the vault folder name; never change it after release). Local paths are in `CLAUDE.local.md` (not in git).
+- **Names:** GitHub repo `nickolaij94/obsidian-mainframe-code` (private until release); plugin name "Mainframe Code Blocks", plugin id `mainframe-code-blocks` (the id is the vault folder name; never change it after release). Local paths are in `CLAUDE.local.md` (not in git).
 - **Template conventions** (build, lint, manifest rules, release): @AGENTS.md
 - **Phase 0 findings** (syntax-tree node names, DOM classes, layout facts): [docs/phase0-notes.md](docs/phase0-notes.md). Read before touching the editor code.
 
@@ -35,7 +35,7 @@ Obsidian plugin that adds syntax highlighting and column guide lines to ` ```cob
 ## Test vault
 
 - Dev vault: a separate test vault (path in `CLAUDE.local.md`). Never test in your real vault.
-- The dev vault's `.obsidian\plugins\mainframe-code` folder is a **junction** to this repo, so a rebuild is picked up immediately (with the Hot-Reload plugin installed in the dev vault). Don't delete or recreate that folder as if it were a copy.
+- The dev vault's `.obsidian\plugins\mainframe-code-blocks` folder is a **junction** to this repo, so a rebuild is picked up immediately (with the Hot-Reload plugin installed in the dev vault). Don't delete or recreate that folder as if it were a copy.
 - Sample notes in `Samples\`: `COBOL sample`, `JCL sample`, `Guide check` (rulers, alias and callout cases), `COBOL indicators` (`*`, `/`, `-`, `D`, continued literal), `JCL jobs` (IEFBR14, IDCAMS, SORT, compile/link).
 - The user verifies visually and sends screenshots; I can't see Obsidian.
 
@@ -52,6 +52,6 @@ Also check the callout sample (renders like Reading view even in Live Preview), 
 ## Rules
 
 - Keep `isDesktopOnly: false`: browser APIs only, no Node APIs.
-- Plugin id `mainframe-code` must not contain "obsidian".
+- Plugin id `mainframe-code-blocks` must not contain "obsidian".
 - Don't commit `main.js` (it's a build artifact; it's in `.gitignore`).
 - Use Obsidian's DOM helpers (`createSpan`, `createFragment`, `setCssProps`); the lint rules require them. Note `document.createEl` *appends* to the document; use the global `createEl` for detached elements.
