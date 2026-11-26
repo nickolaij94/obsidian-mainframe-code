@@ -1,5 +1,6 @@
 import type { AreaRange } from './cobol/areas';
 import { indicatorKind, lineClasses } from './cobol/areas';
+import { freeCobolSegments } from './cobol/free';
 import { cobolSegments } from './cobol/segments';
 import { JclHighlighter } from './jcl/highlighter';
 import type { MainframeLang } from './languages';
@@ -27,6 +28,18 @@ const cobolHighlighter: LineHighlighter = {
 	line: (text) => ({ segments: cobolSegments(text), lineClasses: lineClasses(indicatorKind(text)) }),
 };
 
+const freeCobolHighlighter: LineHighlighter = {
+	stateful: false,
+	line: (text) => ({ segments: freeCobolSegments(text), lineClasses: [] }),
+};
+
 export function createHighlighter(lang: MainframeLang): LineHighlighter {
-	return lang === 'cobol' ? cobolHighlighter : new JclHighlighter();
+	switch (lang) {
+		case 'cobol':
+			return cobolHighlighter;
+		case 'cobol-free':
+			return freeCobolHighlighter;
+		case 'jcl':
+			return new JclHighlighter();
+	}
 }

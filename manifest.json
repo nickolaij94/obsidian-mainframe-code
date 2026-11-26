@@ -2,9 +2,9 @@
 	"id": "mainframe-code",
 	"name": "Mainframe Code",
 	"version": "0.0.1",
-	"minAppVersion": "1.5.7",
-	"description": "Syntax highlighting and column guides for COBOL and JCL code blocks.",
-	"author": "",
-	"authorUrl": "",
+	"minAppVersion": "1.13.0",
+	"description": "Syntax highlighting and column guides for COBOL and JCL code blocks, matching in Reading view, Live Preview and Source mode.",
+	"author": "nickolaij94",
+	"authorUrl": "https://github.com/nickolaij94",
 	"isDesktopOnly": false
 }

@@ -10,8 +10,12 @@
 /** Columns to fit, plus a little slack for sub-pixel rounding. */
 const FIT_COLUMNS = 80.5;
 
-/** Never shrink below this; narrower views scroll (Reading) or overflow (editor). */
-const MIN_FIT_PX = 9;
+/** Never shrink below this; narrower views scroll (Reading) or overflow (editor). Set from settings. */
+let minFitPx = 9;
+
+export function setMinFitPx(px: number) {
+	minFitPx = px;
+}
 
 export const FIT_SIZE_VAR = '--mfc-fit-size';
 
@@ -46,7 +50,7 @@ export function fitSizePx(availablePx: number, codeEl: HTMLElement): number | nu
 	if (availablePx <= 0) return null;
 	const ratio = charWidthRatio(getComputedStyle(codeEl).fontFamily);
 	const px = availablePx / (FIT_COLUMNS * ratio);
-	return Math.max(MIN_FIT_PX, Math.floor(px * 10) / 10);
+	return Math.max(minFitPx, Math.floor(px * 10) / 10);
 }
 
 export function horizontalPadding(el: HTMLElement): number {

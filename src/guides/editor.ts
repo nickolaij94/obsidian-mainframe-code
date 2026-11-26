@@ -3,7 +3,7 @@ import type { EditorState, Range } from '@codemirror/state';
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import type { Tree } from '@lezer/common';
 import { createHighlighter, type LineHighlighter } from '../highlight';
-import { guideClasses, langFromFence, type MainframeLang } from '../languages';
+import { blockClasses, langFromFence, type MainframeLang } from '../languages';
 import { FIT_SIZE_VAR, fitSizePx, horizontalPadding } from './fit';
 
 /**
@@ -46,7 +46,7 @@ function decorateLine(
 	text: string,
 ) {
 	const { segments, lineClasses } = highlighter.line(text);
-	ranges.push(lineDeco([...guideClasses(lang), ...lineClasses].join(' ')).range(lineFrom));
+	ranges.push(lineDeco([...blockClasses(lang), ...lineClasses].join(' ')).range(lineFrom));
 	for (const seg of segments) {
 		ranges.push(markDeco(seg.cls).range(lineFrom + seg.from, lineFrom + seg.to));
 	}
@@ -130,7 +130,11 @@ function buildDecorations(view: EditorView): DecorationSet {
 	return Decoration.set(ranges, true);
 }
 
-export const editorGuides = ViewPlugin.fromClass(
+/**
+ * A fresh ViewPlugin per call: the plugin swaps in a new one when settings
+ * change, so every open editor re-reads guide and alias settings.
+ */
+export const createEditorGuides = () => ViewPlugin.fromClass(
 	class {
 		decorations: DecorationSet;
 		private lastFit = '';
@@ -159,7 +163,7 @@ export const editorGuides = ViewPlugin.fromClass(
 			this.view.requestMeasure({
 				key: this,
 				read: (view) => {
-					const line = view.contentDOM.querySelector<HTMLElement>('.cm-line.mfc-guides');
+					const line = view.contentDOM.querySelector<HTMLElement>('.cm-line.mfc-fixed');
 					if (!line) return null;
 					return fitSizePx(line.clientWidth - horizontalPadding(line), line);
 				},

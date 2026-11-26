@@ -1,92 +1,108 @@
-# Obsidian Sample Plugin
+# Mainframe Code
 
-This is a sample plugin for Obsidian (https://obsidian.md).
+Syntax highlighting and column guides for **COBOL** and **JCL** code blocks in [Obsidian](https://obsidian.md).
 
-This project uses TypeScript to provide type checking and documentation.
-The repo depends on the latest plugin API (obsidian.d.ts) in TypeScript Definition format, which contains TSDoc comments describing what it does.
+Paste a COBOL program or a JCL job into a note and it looks the way it does in ISPF or a modern mainframe editor. It looks the same in Reading view, Live Preview and Source mode.
 
-This sample plugin demonstrates some of the basic functionality the plugin API can do.
+![COBOL in Reading view: dimmed sequence and identification areas, comment lines, continuation and debug indicators, column guides](docs/screenshots/cobol-reading.png)
 
-- Adds a ribbon icon, which shows a Notice when clicked.
-- Adds a command "Open modal (simple)" which opens a Modal.
-- Adds a plugin setting tab to the settings page.
-- Registers a global click event and outputs a Notice on click.
-- Registers a global interval which logs 'setInterval' to the console.
+![A JCL SORT job: names, operations, parameters, symbols, in-stream data with a custom delimiter, IF/THEN/ELSE](docs/screenshots/jcl-reading.png)
 
-## First time developing plugins?
+<sub>Screenshots: Obsidian 1.15 with the AnuPpuccin theme (dark).</sub>
 
-Quick starting guide for new plugin devs:
+## Features
 
-- Check if [someone already developed a plugin for what you want](https://obsidian.md/plugins)! There might be an existing plugin similar enough that you can partner up with.
-- Make a copy of this repo as a template with the "Use this template" button (login to GitHub if you don't see it).
-- Clone your repo to a local development folder. For convenience, you can place this folder in your `.obsidian/plugins/your-plugin-name` folder.
-- Install NodeJS, then run `npm i` in the command line under your repo folder.
-- Run `npm run dev` to compile your plugin from `src/main.ts` to `main.js`.
-- Make changes to `src/main.ts` (or create new `.ts` files). Those changes should be automatically compiled into `main.js`.
-- Reload Obsidian to load the new version of your plugin.
-- Enable plugin in settings window.
-- For updates to the Obsidian API run `npm update` in the command line under your repo folder.
+- **Column guides.** Thin vertical lines show the fixed-format columns.
+  - COBOL: after columns 6, 7, 11 and 72 (sequence area, indicator, Area A, end of Area B).
+  - JCL: after columns 2, 10, 16, 71 and 72 (`//`, name field, continuation limit, continuation column).
+- **COBOL highlighting**, the same in every view:
+  - keywords, built-ins, figurative constants, numbers, strings;
+  - sequence numbers (cols 1–6) and the identification area (cols 73–80) are dimmed;
+  - `*` and `/` comment lines; `-` continuation and `D` debugging lines are marked;
+  - continued literals end at column 72 instead of spilling into the rest of the program.
+- **JCL highlighting:**
+  - job, step and DD names; `JOB`, `EXEC`, `DD`, `SET`, `IF`/`THEN`/`ELSE`/`ENDIF`, `JCLLIB`, `INCLUDE`…;
+  - `PARAM=` keywords, values, quoted strings, numbers, `&SYMBOLS.` and `&&TEMP` datasets;
+  - `//*` comments and comments after the operands;
+  - in-stream data after `DD *` and `DD DATA` (with `DLM=`), shown as data, not JCL;
+  - operand and string continuation; JES2 statements such as `/*JOBPARM`.
+- **Same look while you edit.** Live Preview and Source mode match Reading view exactly:
 
-## Releasing new releases
+  ![The same COBOL program in Live Preview](docs/screenshots/cobol-live-preview.png)
 
-- Update your `manifest.json` with your new version number, such as `1.0.1`, and the minimum Obsidian version required for your latest release.
-- Update your `versions.json` file with `"new-plugin-version": "minimum-obsidian-version"` so older versions of Obsidian can download an older version of your plugin that's compatible.
-- Create new GitHub release using your new version number as the "Tag version". Use the exact version number, don't include a prefix `v`. See here for an example: https://github.com/obsidianmd/obsidian-sample-plugin/releases
-- Upload the files `manifest.json`, `main.js`, `styles.css` as binary attachments. Note: The manifest.json file must be in two places, first the root path of your repository and also in the release.
-- Publish the release.
+- **Columns stay put.** Fixed-format lines never wrap, whatever the theme. In a narrow window the code font shrinks just enough for all 80 columns to fit:
 
-> You can simplify the version bump process by running `npm version patch`, `npm version minor` or `npm version major` after updating `minAppVersion` manually in `manifest.json`.
-> The command will bump version in `manifest.json` and `package.json`, and add the entry for the new version to `versions.json`
+  ![A narrow window: the font shrinks so all 80 columns still fit](docs/screenshots/narrow-shrink-to-fit.png)
 
-## Adding your plugin to the community plugin list
+- **Free-format COBOL:** use ` ```cobol-free ` for COBOL colours without columns (`*>` comments).
+- **Uses your theme's code colours**, so it works in light and dark mode and with themes such as AnuPpuccin.
+- **Mobile-friendly:** only browser APIs, no desktop-only features.
 
-- Check the [plugin guidelines](https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines).
-- Publish an initial version.
-- Make sure you have a `README.md` file in the root of your repo.
-- Make a pull request at https://github.com/obsidianmd/obsidian-releases to add your plugin.
+## Usage
 
-## How to use
+Use the language name on a fenced code block:
 
-- Clone this repo.
-- Make sure your NodeJS is at least v18 (`node --version`).
-- `npm i` to install dependencies.
-- `npm run dev` to start compilation in watch mode.
-
-## Manually installing the plugin
-
-- Copy over `main.js`, `styles.css`, `manifest.json` to your vault `VaultFolder/.obsidian/plugins/your-plugin-id/`.
-
-## Improve code quality with eslint
-
-- [ESLint](https://eslint.org/) is a tool that analyzes your code to quickly find problems. You can run ESLint against your plugin to find common bugs and ways to improve your code.
-- This project already has eslint preconfigured, you can invoke a check by running`npm run lint`
-- Together with a custom eslint [plugin](https://github.com/obsidianmd/eslint-plugin) for Obsidan specific code guidelines.
-- A GitHub action is preconfigured to automatically lint every commit on all branches.
-
-## Funding URL
-
-You can include funding URLs where people who use your plugin can financially support it.
-
-The simple way is to set the `fundingUrl` field to your link in your `manifest.json` file:
-
-```json
-{
-	"fundingUrl": "https://buymeacoffee.com"
-}
+````markdown
+```cobol
+000100 IDENTIFICATION DIVISION.
+000200 PROGRAM-ID. HELLO.
+000300 PROCEDURE DIVISION.
+000400     DISPLAY 'HELLO, WORLD'.
+000500     STOP RUN.
 ```
 
-If you have multiple URLs, you can also do:
+```jcl
+//HELLO    JOB (ACCT),'HELLO',CLASS=A,MSGCLASS=X
+//STEP01   EXEC PGM=IEFBR14
+```
+````
 
-```json
-{
-	"fundingUrl": {
-		"Buy Me a Coffee": "https://buymeacoffee.com",
-		"GitHub Sponsor": "https://github.com/sponsors",
-		"Patreon": "https://www.patreon.com/"
-	}
-}
+| Fence                        | Language                       |
+| ---------------------------- | ------------------------------ |
+| `cobol`, `cbl`, `cob`, `cpy` | Fixed-format COBOL             |
+| `cobol-free`                 | Free-format COBOL (no columns) |
+| `jcl`                        | JCL                            |
+
+You can add more fence names in the settings.
+
+## Settings
+
+![Mainframe Code settings](docs/screenshots/settings.png)
+
+| Setting                      | Default             |                                                               |
+| ---------------------------- | ------------------- | ------------------------------------------------------------- |
+| COBOL guides / JCL guides    | On                  | Show column guides per language.                              |
+| Guide strength               | 55%                 | How visible the guide lines are.                              |
+| Custom guide colour          | Off                 | Use your own colour instead of the theme's faint text colour. |
+| Shrink to fit                | On                  | Shrink the code font in narrow views so 80 columns fit.       |
+| Smallest font size           | 9px                 | Shrink to fit never goes below this. Can make even smaller.   |
+| More COBOL / JCL fence names | `cbl, cob, cpy` / – | Extra fence names for each language.                          |
+
+## Installation
+
+Until the plugin is in the Community plugins directory:
+
+1. Download `main.js`, `manifest.json` and `styles.css` from the latest [release](https://github.com/nickolaij94/mainframe-code/releases).
+2. Put them in `<your vault>/.obsidian/plugins/mainframe-code/`.
+3. In Obsidian, open **Settings → Community plugins**, then enable **Mainframe Code**.
+
+## Development
+
+```bash
+npm install
+npm run dev     # watch build: rewrites main.js on save
+npm run build   # type-check + production build
+npm run lint
 ```
 
-## API Documentation
+How it works:
 
-See https://docs.obsidian.md
+- Obsidian draws code blocks with two engines: Prism in Reading view, CodeMirror 6 in the editor. This plugin highlights both from **one line highlighter per block** (`src/highlight.ts`), so the views always match.
+  - Reading view: a post-processor re-renders the block as spans (`src/render-block.ts`) and keeps it that way when Obsidian's own Prism pass redraws it.
+  - Editor: a CodeMirror view plugin (`src/guides/editor.ts`) adds the same classes as decorations.
+- COBOL tokens come from the classic CodeMirror COBOL mode (`@codemirror/legacy-modes`, MIT), the same one Obsidian's editor uses, run one line at a time. JCL has its own highlighter (`src/jcl/highlighter.ts`).
+- Guides are 1px background images at `Nch` (`styles.css`).
+
+## License
+
+[0-BSD](LICENSE)

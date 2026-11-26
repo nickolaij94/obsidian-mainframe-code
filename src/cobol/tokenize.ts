@@ -22,13 +22,20 @@ class LineStream {
 	pos = 0;
 	start = 0;
 
-	constructor(readonly string: string) {}
+	/**
+	 * @param fixedColumn Free format: report this column for every token, so
+	 *   the mode's column rules (sequence, indicator, ID area) never apply.
+	 */
+	constructor(
+		readonly string: string,
+		private readonly fixedColumn: number | null = null,
+	) {}
 
 	sol() { return this.pos === 0; }
 	eol() { return this.pos >= this.string.length; }
 	peek() { return this.string.charAt(this.pos) || undefined; }
 	next() { return this.pos < this.string.length ? this.string.charAt(this.pos++) : undefined; }
-	column() { return this.start; }
+	column() { return this.fixedColumn ?? this.start; }
 	indentation() { return /^\s*/.exec(this.string)?.[0].length ?? 0; }
 	current() { return this.string.slice(this.start, this.pos); }
 	skipToEnd() { this.pos = this.string.length; }
@@ -83,11 +90,12 @@ type CobolParser = {
  *
  * Adjacent tokens with the same style are merged.
  */
-export function tokenizeCobolLine(text: string): Token[] {
+export function tokenizeCobolLine(text: string, freeFormat = false): Token[] {
 	const parser = cobol as unknown as CobolParser;
 	const state = parser.startState();
 	const tokens: Token[] = [];
-	const stream = new LineStream(text);
+	// Column 8 (index 7) is Area A: no column rules, and words may run to col 71.
+	const stream = new LineStream(text, freeFormat ? 7 : null);
 	while (!stream.eol()) {
 		stream.start = stream.pos;
 		const style = parser.token(stream, state) || null;

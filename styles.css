@@ -1,23 +1,35 @@
 /*
- * Mainframe Code – column guides.
+ * Mainframe Code styles.
+ *
+ * Classes (src/languages.ts → blockClasses), on the Reading view <pre> and
+ * on each editor .cm-line of a block:
+ *   mfc-hl      highlighted by this plugin (token colours, below)
+ *   mfc-<lang>  mfc-cobol / mfc-jcl / mfc-cobol-free (guide positions)
+ *   mfc-fixed   fixed format: never wrap, shrink to fit
+ *   mfc-guides  draw column guides (per-language setting)
+ *
+ * Settings set --mfc-guide-base, --mfc-guide-opacity and body.mfc-no-fit.
+ */
+
+body {
+	--mfc-guide-color: color-mix(
+		in srgb,
+		var(--mfc-guide-base, var(--text-faint)) var(--mfc-guide-opacity, 55%),
+		transparent
+	);
+	--mfc-guide-width: 1px;
+	--mfc-guide: linear-gradient(var(--mfc-guide-color), var(--mfc-guide-color));
+}
+
+/*
+ * ---------- Column guides ----------
  *
  * Code blocks use a monospace font, so 1ch = one column. Each guide is a 1px
  * background image positioned at Nch, i.e. on the boundary after column N.
  * background-origin: content-box makes positions start where the text
  * starts, so the left padding of Reading view `code` and editor lines does
  * not shift the guides.
- *
- * Reading view: classes go on <pre> (src/guides/reading.ts).
- * Live Preview / Source: classes go on each .cm-line (src/guides/editor.ts).
  */
-
-body {
-	--mfc-guide-color: color-mix(in srgb, var(--text-faint) 55%, transparent);
-	--mfc-guide-width: 1px;
-	--mfc-guide: linear-gradient(var(--mfc-guide-color), var(--mfc-guide-color));
-}
-
-/* ---------- Shared guide layout ---------- */
 
 .markdown-rendered pre.mfc-guides > code,
 .markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock.mfc-guides {
@@ -27,35 +39,34 @@ body {
 }
 
 /* COBOL fixed format: after col 6 (sequence), 7 (indicator), 11 (Area A), 72 (end of Area B). */
-.markdown-rendered pre.mfc-cobol > code,
-.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock.mfc-cobol {
+.markdown-rendered pre.mfc-guides.mfc-cobol > code,
+.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock.mfc-guides.mfc-cobol {
 	background-image: var(--mfc-guide), var(--mfc-guide), var(--mfc-guide), var(--mfc-guide);
 	background-position: 6ch 0, 7ch 0, 11ch 0, 72ch 0;
 }
 
 /* JCL: after col 2 (//), 10 (name), 16 (continuation limit), 71 and 72 (continuation column). */
-.markdown-rendered pre.mfc-jcl > code,
-.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock.mfc-jcl {
+.markdown-rendered pre.mfc-guides.mfc-jcl > code,
+.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock.mfc-guides.mfc-jcl {
 	background-image: var(--mfc-guide), var(--mfc-guide), var(--mfc-guide), var(--mfc-guide), var(--mfc-guide);
 	background-position: 2ch 0, 10ch 0, 16ch 0, 71ch 0, 72ch 0;
 }
 
 /*
- * ---------- Never wrap: column structure beats theme and app settings ----------
+ * ---------- Never wrap fixed-format code ----------
  *
- * A wrapped line breaks the column model, so COBOL/JCL lines never wrap,
+ * A wrapped line breaks the column model, so fixed-format lines never wrap,
  * whatever the theme or the "Wrap long lines" setting says. The doubled
- * class (.mfc-guides.mfc-guides) raises specificity so theme rules that set
- * white-space on code blocks don't win.
+ * class raises specificity so theme rules on code blocks don't win.
  */
 
 /* Reading view: the block scrolls sideways. */
-.markdown-rendered pre.mfc-guides.mfc-guides {
+.markdown-rendered pre.mfc-fixed.mfc-fixed {
 	white-space: pre;
 	overflow-x: auto;
 }
 
-.markdown-rendered pre.mfc-guides.mfc-guides > code {
+.markdown-rendered pre.mfc-fixed.mfc-fixed > code {
 	display: block;
 	white-space: pre;
 	word-break: normal;
@@ -70,7 +81,7 @@ body {
  * the line; anything past column 80 overflows visibly. contain: inline-size
  * stops a long line from widening the whole editor.
  */
-.markdown-source-view.mod-cm6 .cm-content .cm-line.HyperMD-codeblock.mfc-guides.mfc-guides {
+.markdown-source-view.mod-cm6 .cm-content .cm-line.HyperMD-codeblock.mfc-fixed.mfc-fixed {
 	white-space: pre;
 	word-break: normal;
 	overflow-wrap: normal;
@@ -83,10 +94,10 @@ body {
  * --mfc-fit-size is the font size at which 80 columns fit (set by
  * src/guides/fit.ts). min() keeps the theme's code size when there is room.
  * Obsidian sets var(--code-size) on these same elements, so ems resolve the
- * same way and nothing changes in a wide window.
+ * same way and nothing changes in a wide window. Off: body.mfc-no-fit.
  */
-.markdown-rendered pre.mfc-guides.mfc-guides > code,
-.markdown-source-view.mod-cm6 .cm-content .cm-line.HyperMD-codeblock.mfc-guides.mfc-guides {
+body:not(.mfc-no-fit) .markdown-rendered pre.mfc-fixed.mfc-fixed > code,
+body:not(.mfc-no-fit) .markdown-source-view.mod-cm6 .cm-content .cm-line.HyperMD-codeblock.mfc-fixed.mfc-fixed {
 	font-size: min(var(--code-size), var(--mfc-fit-size, 100vw));
 }
 
@@ -96,104 +107,104 @@ body {
  * Both views get the same classes from the line highlighters in
  * src/highlight.ts: spans in Reading view, mark decorations in the editor.
  * Token classes are mfc-t-<style>; area classes are mfc-seq / mfc-ind / mfc-id.
- * .mfc-guides is on the Reading view <pre> and on each editor line.
+ * .mfc-hl is on the Reading view <pre> and on each editor line.
  *
  * In the editor, Obsidian's own COBOL mode still wraps text in cm-* spans,
  * nested either inside or outside our marks. Each rule therefore also
- * colours `span` descendants, and the doubled .mfc-guides (0,3,1) beats
+ * colours `span` descendants, and the doubled .mfc-hl (0,3,1) beats
  * Obsidian's strongest token rule (0,2,1). Area rules are stronger again.
  *
  * Colours are the theme's code colours, so light/dark and themes just work.
  */
 
 /* Tokens */
-.mfc-guides.mfc-guides .mfc-t-plain,
-.mfc-guides.mfc-guides .mfc-t-plain span { color: var(--code-normal); }
+.mfc-hl.mfc-hl .mfc-t-plain,
+.mfc-hl.mfc-hl .mfc-t-plain span { color: var(--code-normal); }
 
-.mfc-guides.mfc-guides .mfc-t-keyword,
-.mfc-guides.mfc-guides .mfc-t-keyword span { color: var(--code-keyword); }
+.mfc-hl.mfc-hl .mfc-t-keyword,
+.mfc-hl.mfc-hl .mfc-t-keyword span { color: var(--code-keyword); }
 
-.mfc-guides.mfc-guides .mfc-t-builtin,
-.mfc-guides.mfc-guides .mfc-t-builtin span { color: var(--code-function); }
+.mfc-hl.mfc-hl .mfc-t-builtin,
+.mfc-hl.mfc-hl .mfc-t-builtin span { color: var(--code-function); }
 
-.mfc-guides.mfc-guides .mfc-t-atom,
-.mfc-guides.mfc-guides .mfc-t-atom span,
-.mfc-guides.mfc-guides .mfc-t-number,
-.mfc-guides.mfc-guides .mfc-t-number span { color: var(--code-value); }
+.mfc-hl.mfc-hl .mfc-t-atom,
+.mfc-hl.mfc-hl .mfc-t-atom span,
+.mfc-hl.mfc-hl .mfc-t-number,
+.mfc-hl.mfc-hl .mfc-t-number span { color: var(--code-value); }
 
-.mfc-guides.mfc-guides .mfc-t-string,
-.mfc-guides.mfc-guides .mfc-t-string span { color: var(--code-string); }
+.mfc-hl.mfc-hl .mfc-t-string,
+.mfc-hl.mfc-hl .mfc-t-string span { color: var(--code-string); }
 
-.mfc-guides.mfc-guides .mfc-t-comment,
-.mfc-guides.mfc-guides .mfc-t-comment span { color: var(--code-comment); }
+.mfc-hl.mfc-hl .mfc-t-comment,
+.mfc-hl.mfc-hl .mfc-t-comment span { color: var(--code-comment); }
 
 /* The mode tags the period as "link"; it is punctuation. */
-.mfc-guides.mfc-guides .mfc-t-link,
-.mfc-guides.mfc-guides .mfc-t-link span { color: var(--code-punctuation); }
+.mfc-hl.mfc-hl .mfc-t-link,
+.mfc-hl.mfc-hl .mfc-t-link span { color: var(--code-punctuation); }
 
 /* JCL-only tokens (src/jcl/highlighter.ts) */
-.mfc-guides.mfc-guides .mfc-t-slashes,
-.mfc-guides.mfc-guides .mfc-t-slashes span,
-.mfc-guides.mfc-guides .mfc-t-punct,
-.mfc-guides.mfc-guides .mfc-t-punct span { color: var(--code-punctuation); }
+.mfc-hl.mfc-hl .mfc-t-slashes,
+.mfc-hl.mfc-hl .mfc-t-slashes span,
+.mfc-hl.mfc-hl .mfc-t-punct,
+.mfc-hl.mfc-hl .mfc-t-punct span { color: var(--code-punctuation); }
 
-.mfc-guides.mfc-guides .mfc-t-name,
-.mfc-guides.mfc-guides .mfc-t-name span { color: var(--code-function); }
+.mfc-hl.mfc-hl .mfc-t-name,
+.mfc-hl.mfc-hl .mfc-t-name span { color: var(--code-function); }
 
-.mfc-guides.mfc-guides .mfc-t-op,
-.mfc-guides.mfc-guides .mfc-t-op span { color: var(--code-keyword); }
+.mfc-hl.mfc-hl .mfc-t-op,
+.mfc-hl.mfc-hl .mfc-t-op span { color: var(--code-keyword); }
 
-.mfc-guides.mfc-guides .mfc-t-param,
-.mfc-guides.mfc-guides .mfc-t-param span { color: var(--code-property); }
+.mfc-hl.mfc-hl .mfc-t-param,
+.mfc-hl.mfc-hl .mfc-t-param span { color: var(--code-property); }
 
-.mfc-guides.mfc-guides .mfc-t-symbol,
-.mfc-guides.mfc-guides .mfc-t-symbol span { color: var(--code-tag); }
+.mfc-hl.mfc-hl .mfc-t-symbol,
+.mfc-hl.mfc-hl .mfc-t-symbol span { color: var(--code-tag); }
 
-.mfc-guides.mfc-guides .mfc-t-delim,
-.mfc-guides.mfc-guides .mfc-t-delim span {
+.mfc-hl.mfc-hl .mfc-t-delim,
+.mfc-hl.mfc-hl .mfc-t-delim span {
 	color: var(--code-important);
 	font-weight: bold;
 }
 
 /* In-stream data (after DD * / DD DATA): records, not JCL. */
-.mfc-guides.mfc-guides .mfc-t-data,
-.mfc-guides.mfc-guides .mfc-t-data span { color: var(--text-muted); }
+.mfc-hl.mfc-hl .mfc-t-data,
+.mfc-hl.mfc-hl .mfc-t-data span { color: var(--text-muted); }
 
 /* Editor only: undo the link and heading looks Obsidian gives cm-link / cm-header. */
-.mfc-guides.mfc-guides span.cm-link {
+.mfc-hl.mfc-hl span.cm-link {
 	text-decoration: none;
 	cursor: text;
 }
 
-.mfc-guides.mfc-guides span.cm-header,
-.mfc-guides.mfc-guides span.cm-def {
+.mfc-hl.mfc-hl span.cm-header,
+.mfc-hl.mfc-hl span.cm-def {
 	font-weight: inherit;
 	font-size: inherit;
 }
 
 /* Areas */
-.mfc-guides.mfc-guides span.mfc-seq.mfc-seq,
-.mfc-guides.mfc-guides .mfc-seq.mfc-seq span,
-.mfc-guides.mfc-guides span.mfc-id.mfc-id,
-.mfc-guides.mfc-guides .mfc-id.mfc-id span {
+.mfc-hl.mfc-hl span.mfc-seq.mfc-seq,
+.mfc-hl.mfc-hl .mfc-seq.mfc-seq span,
+.mfc-hl.mfc-hl span.mfc-id.mfc-id,
+.mfc-hl.mfc-hl .mfc-id.mfc-id span {
 	color: var(--text-faint);
 	font-weight: normal;
 }
 
-.mfc-guides.mfc-guides span.mfc-ind-comment.mfc-ind-comment,
-.mfc-guides.mfc-guides .mfc-ind-comment.mfc-ind-comment span {
+.mfc-hl.mfc-hl span.mfc-ind-comment.mfc-ind-comment,
+.mfc-hl.mfc-hl .mfc-ind-comment.mfc-ind-comment span {
 	color: var(--code-comment);
 }
 
 /* Continuation (-) and debugging (D) indicators stand out. */
-.mfc-guides.mfc-guides span.mfc-ind-continuation.mfc-ind-continuation,
-.mfc-guides.mfc-guides .mfc-ind-continuation.mfc-ind-continuation span {
+.mfc-hl.mfc-hl span.mfc-ind-continuation.mfc-ind-continuation,
+.mfc-hl.mfc-hl .mfc-ind-continuation.mfc-ind-continuation span {
 	color: var(--code-important);
 	font-weight: bold;
 }
 
-.mfc-guides.mfc-guides span.mfc-ind-debug.mfc-ind-debug,
-.mfc-guides.mfc-guides .mfc-ind-debug.mfc-ind-debug span {
+.mfc-hl.mfc-hl span.mfc-ind-debug.mfc-ind-debug,
+.mfc-hl.mfc-hl .mfc-ind-debug.mfc-ind-debug span {
 	color: var(--code-tag);
 	font-weight: bold;
 }

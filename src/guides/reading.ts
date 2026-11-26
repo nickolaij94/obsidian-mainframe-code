@@ -1,6 +1,6 @@
 import { MarkdownRenderChild, type MarkdownPostProcessor } from 'obsidian';
 import { isRendered, renderBlock } from '../render-block';
-import { guideClasses, langFromClassList, type MainframeLang } from '../languages';
+import { blockClasses, isFixedFormat, langFromClassList, type MainframeLang } from '../languages';
 import { FIT_SIZE_VAR, fitSizePx, horizontalPadding } from './fit';
 
 /**
@@ -14,7 +14,7 @@ export const readingViewGuides: MarkdownPostProcessor = (el, ctx) => {
 		const lang = langFromClassList(code.classList);
 		const pre = code.parentElement;
 		if (!lang || !pre) return;
-		pre.classList.add(...guideClasses(lang));
+		pre.classList.add(...blockClasses(lang));
 		renderBlock(code, lang);
 		ctx.addChild(new CodeBlockChild(pre, code, lang));
 	});
@@ -39,8 +39,10 @@ class CodeBlockChild extends MarkdownRenderChild {
 	}
 
 	onload() {
-		this.resizeObserver = new ResizeObserver(() => this.fit());
-		this.resizeObserver.observe(this.pre);
+		if (isFixedFormat(this.lang)) {
+			this.resizeObserver = new ResizeObserver(() => this.fit());
+			this.resizeObserver.observe(this.pre);
+		}
 
 		this.mutationObserver = new MutationObserver(() => {
 			if (!isRendered(this.code)) renderBlock(this.code, this.lang);
