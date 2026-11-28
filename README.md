@@ -78,6 +78,25 @@ You can add more fence names in the settings.
 | Smallest font size           | 9px                 | Shrink to fit never goes below this. Can make even smaller.   |
 | More COBOL / JCL fence names | `cbl, cob, cpy` / – | Extra fence names for each language.                          |
 
+## Privacy and security
+
+Community plugins run with the same access as Obsidian itself, so it's worth knowing what this one does:
+
+- **No network access.** The plugin makes no network requests and has no telemetry, analytics or accounts.
+- **Reads only what it draws.** It works on the text of `cobol` and `jcl` code blocks as Obsidian displays them. It doesn't read other notes, scan your vault or touch files outside it.
+- **Stores only its settings**, in the plugin's own `data.json` inside your vault. The file is checked on load: unknown or invalid values are ignored and fall back to defaults.
+- **No Node or Electron APIs**, only standard browser features, which is also why it works on mobile.
+- **No HTML built from strings.** Code text is always inserted as plain text, so a code block can't inject markup or scripts.
+- **One bundled library:** the COBOL mode from `@codemirror/legacy-modes` (MIT), the same one Obsidian's editor uses. Nothing is downloaded at runtime.
+
+You can check that a release is exactly what this repository builds. Every release is built by GitHub Actions from its tag, with a signed [build provenance attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations) for `main.js` and `styles.css`. To verify a downloaded file with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify main.js -R nickolaij94/obsidian-mainframe-code
+```
+
+Found a security problem? Please report it privately through [GitHub's security advisories](https://github.com/nickolaij94/obsidian-mainframe-code/security/advisories/new) rather than in a public issue.
+
 ## Installation
 
 Until the plugin is in the Community plugins directory:
