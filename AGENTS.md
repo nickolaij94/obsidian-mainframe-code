@@ -1,268 +1,91 @@
-# Obsidian community plugin
+# Mainframe Code Blocks (Obsidian plugin)
 
-## Project overview
+Obsidian community plugin that adds syntax highlighting and column guide lines to ` ```cobol ` and ` ```jcl ` fenced code blocks, and makes them look the same in Reading view, Live Preview and Source mode. TypeScript, bundled by esbuild into `main.js`.
 
-- Target: Obsidian Community Plugin (TypeScript → bundled JavaScript).
-- Entry point: `src/main.ts` compiled to `main.js` and loaded by Obsidian.
-- Required release artifacts: `main.js`, `manifest.json`, and optional `styles.css`.
+- **Plugin id:** `mainframe-code-blocks` (also the plugin's folder name in a vault). Never change it after release; it must not contain "obsidian".
+- **Repo:** `nickolaij94/obsidian-mainframe-code`.
+- **Background reading:**
+  - [docs/PLAN.md](docs/PLAN.md): the original research and plan (vision, fixed-format column reference in §4, phases, future ideas). Its "nothing is built yet" status is historical; phases 0–4 are done.
+  - [docs/phase0-notes.md](docs/phase0-notes.md): how Obsidian renders code blocks (syntax-tree node names, DOM classes, layout facts). **Read before touching the editor code.**
+  - `docs/phase0-reports/`: raw dumps behind those notes.
 
-## Environment & tooling
+## Architecture
 
-- Node.js: use current LTS (Node 18+ recommended).
-- **Package manager: npm** (required for this sample - `package.json` defines npm scripts and dependencies).
-- **Bundler: esbuild** (required for this sample - `esbuild.config.mjs` and build scripts depend on it). Alternative bundlers like Rollup or webpack are acceptable for other projects if they bundle all external dependencies into `main.js`.
-- Types: `obsidian` type definitions.
+Obsidian renders code blocks with two engines, and the plugin hooks both:
 
-**Note**: This sample project has specific technical dependencies on npm and esbuild. If you're creating a plugin from scratch, you can choose different tools, but you'll need to replace the build configuration accordingly.
+1. **Reading view** (and code blocks inside callouts, even in Live Preview): PrismJS renders `<pre><code class="language-xxx">` and runs *after* markdown post-processors.
+2. **Live Preview and Source mode**: CodeMirror 6 (`.cm-line.HyperMD-codeblock`).
 
-### Install
+**Shared pipeline.** `src/highlight.ts` creates one `LineHighlighter` per block: COBOL is stateless, JCL is stateful. Both engines use the same highlighter and the same CSS classes, so colours match everywhere.
+- Reading view (`src/render-block.ts`, driven by `src/guides/reading.ts`) renders spans itself and re-renders if Prism later overwrites them.
+- The editor (`src/guides/editor.ts`, a ViewPlugin) finds code blocks from the syntax tree, reads the language from the opening fence text, applies the same classes as mark decorations over Obsidian's own colours, and adds line classes for the guides. For stateful highlighters it replays the block from its fence when drawing starts mid-block.
 
-```bash
-npm install
-```
+**COBOL** (`src/cobol/`): `tokenize.ts` runs the classic CodeMirror COBOL mode from `@codemirror/legacy-modes` **per line with fresh state**, so a continued literal ends at column 72. `areas.ts` defines the column areas (sequence 1–6, indicator 7, ID area 73–80). `segments.ts` combines token and area classes per line. ` ```cobol-free ` (`free.ts`) gives COBOL colours without columns or guides.
 
-### Dev (watch)
+**JCL** (`src/jcl/highlighter.ts`): a stateful line highlighter. It handles in-stream data after `DD *` (ends at `/*` or `//`) and `DD DATA` (ends only at the delimiter), `DLM=`, operands continued after a trailing comma, strings continued past column 71, IF/THEN/ELSE/ENDIF, JES2 `/*` statements, `&SYM.` and `&&TEMP`.
 
-```bash
-npm run dev
-```
+**Column guides and fit** (`src/guides/`): COBOL/JCL lines never wrap. In narrow views the code font shrinks so 80 columns fit (`fit.ts`, minimum size from settings, default 9px). This was chosen deliberately over sideways scrolling in the editor.
 
-### Production build
+**Settings** (`src/settings.ts`): Obsidian's declarative settings API (1.13+, hence `minAppVersion` 1.13.0). Options: guides per language, guide strength and colour, shrink to fit with a minimum size, extra fence names. Body-level settings (guide colour and strength, the `mfc-no-fit` class) are applied to **every window's** body, because since Obsidian 1.15 Settings opens in its own window and `activeDocument` would point there.
 
-```bash
-npm run build
-```
+**Styles** (`styles.css`): guides, shrink to fit, and colours: `mfc-t-*` token classes and `mfc-seq` / `mfc-ind` / `mfc-id` area classes, built on the theme's `--code-*` variables.
 
-## Linting
+### Files
 
-- ESLint is preconfigured with `eslint-plugin-obsidianmd` for Obsidian-specific rules.
-- Run `npm run lint` to lint the project.
-- A GitHub Action automatically lints every commit on all branches.
+- `src/main.ts`: plugin lifecycle; applies settings live.
+- `src/languages.ts`: fence names and aliases (`cbl`, `cob`, `cpy` → COBOL, plus user aliases).
+- `src/highlight.ts`: `LineHighlighter` interface and `createHighlighter(lang)`.
+- `src/render-block.ts`: Reading view renderer for any language.
+- `src/guides/`: `reading.ts` (post-processor and per-block child), `editor.ts` (ViewPlugin), `fit.ts` (shrink to fit).
+- `src/cobol/`, `src/jcl/`: language rules (above).
+- `src/settings.ts`: settings model, validation and tab.
+- `scripts/screenshots.mjs`, `scripts/screenshot-settings.mjs`: README screenshots (see Testing).
 
-## File & folder conventions
+## Build and tooling
 
-- **Organize code into multiple files**: Split functionality across separate modules rather than putting everything in `main.ts`.
-- Source lives in `src/`. Keep `main.ts` small and focused on plugin lifecycle (loading, unloading, registering commands).
-- **Example file structure**:
-    ```
-    src/
-      main.ts           # Plugin entry point, lifecycle management
-      settings.ts       # Settings interface and defaults
-      commands/         # Command implementations
-        command1.ts
-        command2.ts
-      ui/              # UI components, modals, views
-        modal.ts
-        view.ts
-      utils/           # Utility functions, helpers
-        helpers.ts
-        constants.ts
-      types.ts         # TypeScript interfaces and types
-    ```
-- **Do not commit build artifacts**: Never commit `node_modules/`, `main.js`, or other generated files to version control.
-- Keep the plugin small. Avoid large dependencies. Prefer browser-compatible packages.
-- Generated output should be placed at the plugin root or `dist/` depending on your build setup. Release artifacts must end up at the top level of the plugin folder in the vault (`main.js`, `manifest.json`, `styles.css`).
+- npm and esbuild; Node 20 or later (CI lints on Node 20, 22 and 24).
+- `npm install`, then `npm run dev` (watch build, rewrites `main.js`), `npm run build` (type-check and production build), `npm run lint`.
+- Lint uses `eslint-plugin-obsidianmd`, the same rules as Obsidian's automated release review. CI lints every push.
+- The `obsidian` type package is pinned to an exact version; bump it on purpose, not via `latest`.
 
-## Manifest rules (`manifest.json`)
+## Rules
 
-- Must include (non-exhaustive):
-    - `id` (plugin ID; for local dev it should match the folder name)
-    - `name`
-    - `version` (Semantic Versioning `x.y.z`)
-    - `minAppVersion`
-    - `description`
-    - `isDesktopOnly` (boolean)
-    - Optional: `author`, `authorUrl`, `fundingUrl` (string or map)
-- Never change `id` after release. Treat it as stable API.
-- Keep `minAppVersion` accurate when using newer APIs.
-- Canonical requirements are coded here: https://github.com/obsidianmd/obsidian-releases/blob/master/.github/workflows/validate-plugin-entry.yml
+- **Mobile-safe:** keep `isDesktopOnly: false`. Browser APIs only, no Node or Electron APIs.
+- **No network, no telemetry**, no remote code. The plugin only reads the code blocks it renders.
+- **Settings are untrusted** (`data.json` can be hand-edited or synced): every field goes through `sanitizeSettings` on load and on every apply. Add new settings there with a type check and range.
+- **DOM:** never build HTML from strings. Use Obsidian's helpers (`createSpan`, `createFragment`, `setCssProps`, `createSpan({ text })` for code text); the lint rules require them. `document.createEl` *appends* to the document; use the global `createEl` for detached elements.
+- **Clean up on unload:** use `this.register*` helpers, disconnect observers, remove body classes and CSS variables from every window.
+- **Performance:** a block's highlighting must not slow typing. Known weak spots: the JCL highlighter replays a block from its fence on each redraw (could be cached per block), and tokenizers are quadratic on pathologically long single lines.
+- UI text in sentence case; **bold** for UI labels; arrows for navigation (**Settings → Community plugins**).
+- Don't commit `main.js` (build artifact, in `.gitignore`).
 
 ## Testing
 
-- Manual install for testing: copy `main.js`, `manifest.json`, `styles.css` (if any) to:
-    ```
-    <Vault>/.obsidian/plugins/<plugin-id>/
-    ```
-- Reload Obsidian and enable the plugin in **Settings → Community plugins**.
+- Use a **separate dev vault**, never a real one. Link or clone the repo into `<dev vault>/.obsidian/plugins/mainframe-code-blocks/` and install the Hot-Reload plugin so rebuilds load at once. If that folder is a link to the repo, don't delete or recreate it as if it were a copy.
+- Useful sample notes: plain COBOL and JCL; column-ruler lines; aliases (`cbl`, `cobol-free`); a code block inside a callout; COBOL indicators (`*`, `/`, `-`, `D`, a continued literal); typical JCL jobs (IEFBR14, IDCAMS, SORT, compile/link).
+- Agents can't see Obsidian. Ask the user for screenshots, or use `scripts/screenshots.mjs`, which drives a running Obsidian started with `--remote-debugging-port=9222`. The window must be visible (not minimized) or Reading view won't render. Only start Obsidian with that flag for screenshots.
 
-## Commands & settings
+### Verifying a visible change
 
-- Any user-facing commands should be added via `this.addCommand(...)`.
-- If the plugin has configuration, provide a settings tab and sensible defaults.
-- Persist settings using `this.loadData()` / `this.saveData()`.
-- Use stable command IDs; avoid renaming once released.
+Check all three views:
 
-## Versioning & releases
+1. **Reading view**.
+2. **Live Preview**, with the cursor both inside and outside the block.
+3. **Source mode**.
 
-- Bump `version` in `manifest.json` (SemVer) and update `versions.json` to map plugin version → minimum app version.
-- Create a GitHub release whose tag exactly matches `manifest.json`'s `version`. Do not use a leading `v`.
-- Attach `manifest.json`, `main.js`, and `styles.css` (if present) to the release as individual assets.
-- After the initial release, follow the process to add/update your plugin in the community catalog as required.
+Also check the callout sample, the default theme and AnuPpuccin, and a narrow window. Guides must line up exactly at the columns in PLAN.md §4.
 
-## Security, privacy, and compliance
+Still open: a test on a phone.
 
-Follow Obsidian's **Developer Policies** and **Plugin Guidelines**. In particular:
+## Releasing
 
-- Default to local/offline operation. Only make network requests when essential to the feature.
-- No hidden telemetry. If you collect optional analytics or call third-party services, require explicit opt-in and document clearly in `README.md` and in settings.
-- Never execute remote code, fetch and eval scripts, or auto-update plugin code outside of normal releases.
-- Minimize scope: read/write only what's necessary inside the vault. Do not access files outside the vault.
-- Clearly disclose any external services used, data sent, and risks.
-- Respect user privacy. Do not collect vault contents, filenames, or personal information unless absolutely necessary and explicitly consented.
-- Avoid deceptive patterns, ads, or spammy notifications.
-- Register and clean up all DOM, app, and interval listeners using the provided `register*` helpers so the plugin unloads safely.
-
-## UX & copy guidelines (for UI text, commands, settings)
-
-- Prefer sentence case for headings, buttons, and titles.
-- Use clear, action-oriented imperatives in step-by-step copy.
-- Use **bold** to indicate literal UI labels. Prefer "select" for interactions.
-- Use arrow notation for navigation: **Settings → Community plugins**.
-- Keep in-app strings short, consistent, and free of jargon.
-
-## Performance
-
-- Keep startup light. Defer heavy work until needed.
-- Avoid long-running tasks during `onload`; use lazy initialization.
-- Batch disk access and avoid excessive vault scans.
-- Debounce/throttle expensive operations in response to file system events.
-
-## Coding conventions
-
-- TypeScript with `"strict": true` preferred.
-- **Keep `main.ts` minimal**: Focus only on plugin lifecycle (onload, onunload, addCommand calls). Delegate all feature logic to separate modules.
-- **Split large files**: If any file exceeds ~200-300 lines, consider breaking it into smaller, focused modules.
-- **Use clear module boundaries**: Each file should have a single, well-defined responsibility.
-- Bundle everything into `main.js` (no unbundled runtime deps).
-- Avoid Node/Electron APIs if you want mobile compatibility; set `isDesktopOnly` accordingly.
-- Prefer `async/await` over promise chains; handle errors gracefully.
-
-## Mobile
-
-- Where feasible, test on iOS and Android.
-- Don't assume desktop-only behavior unless `isDesktopOnly` is `true`.
-- Avoid large in-memory structures; be mindful of memory and storage constraints.
-
-## Agent do/don't
-
-**Do**
-
-- Add commands with stable IDs (don't rename once released).
-- Provide defaults and validation in settings.
-- Write idempotent code paths so reload/unload doesn't leak listeners or intervals.
-- Use `this.register*` helpers for everything that needs cleanup.
-
-**Don't**
-
-- Introduce network calls without an obvious user-facing reason and documentation.
-- Ship features that require cloud services without clear disclosure and explicit opt-in.
-- Store or transmit vault contents unless essential and consented.
-
-## Common tasks
-
-### Organize code across multiple files
-
-**main.ts** (minimal, lifecycle only):
-
-```ts
-import { Plugin } from 'obsidian';
-import { MySettings, DEFAULT_SETTINGS } from './settings';
-import { registerCommands } from './commands';
-
-export default class MyPlugin extends Plugin {
-	settings!: MySettings;
-
-	async onload() {
-		this.settings = Object.assign(
-			{},
-			DEFAULT_SETTINGS,
-			(await this.loadData()) as Partial<MySettings>,
-		);
-		registerCommands(this);
-	}
-}
-```
-
-**settings.ts**:
-
-```ts
-export interface MySettings {
-	enabled: boolean;
-	apiKey: string;
-}
-
-export const DEFAULT_SETTINGS: MySettings = {
-	enabled: true,
-	apiKey: '',
-};
-```
-
-**commands/index.ts**:
-
-```ts
-import { Plugin } from 'obsidian';
-import { doSomething } from './my-command';
-
-export function registerCommands(plugin: Plugin) {
-	plugin.addCommand({
-		id: 'do-something',
-		name: 'Do something',
-		callback: () => doSomething(plugin),
-	});
-}
-```
-
-### Add a command
-
-```ts
-this.addCommand({
-	id: 'your-command-id',
-	name: 'Do the thing',
-	callback: () => this.doTheThing(),
-});
-```
-
-### Persist settings
-
-```ts
-interface MySettings { enabled: boolean }
-const DEFAULT_SETTINGS: MySettings = { enabled: true };
-
-async onload() {
-  this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData() as Partial<MySettings>);
-  await this.saveData(this.settings);
-}
-```
-
-### Register listeners safely
-
-```ts
-this.registerEvent(
-	this.app.workspace.on('file-open', (f) => {
-		/* ... */
-	}),
-);
-this.registerDomEvent(activeWindow, 'resize', () => {
-	/* ... */
-});
-this.registerInterval(
-	window.setInterval(() => {
-		/* ... */
-	}, 1000),
-);
-```
-
-## Troubleshooting
-
-- Plugin doesn't load after build: ensure `main.js` and `manifest.json` are at the top level of the plugin folder under `<Vault>/.obsidian/plugins/<plugin-id>/`.
-- Build issues: if `main.js` is missing, run `npm run build` or `npm run dev` to compile your TypeScript source code.
-- Commands not appearing: verify `addCommand` runs after `onload` and IDs are unique.
-- Settings not persisting: ensure `loadData`/`saveData` are awaited and you re-render the UI after changes.
-- Mobile-only issues: confirm you're not using desktop-only APIs; check `isDesktopOnly` and adjust.
+- Bump `version` in `manifest.json` (SemVer) and map it to the minimum app version in `versions.json` (`npm version` runs `version-bump.mjs`). Keep `minAppVersion` accurate when using newer APIs.
+- Push a tag that exactly matches the version, with no leading `v`. The release workflow builds in GitHub Actions, attests build provenance for `main.js`/`styles.css`, and creates a **draft** release with `main.js`, `manifest.json` and `styles.css`. Review it, then publish. Prefer this over uploading a locally built file.
+- GitHub Actions are pinned to commit SHAs; keep new ones pinned too.
+- Manifest requirements are checked by https://github.com/obsidianmd/obsidian-releases/blob/master/.github/workflows/validate-plugin-entry.yml
 
 ## References
 
-- Obsidian sample plugin: https://github.com/obsidianmd/obsidian-sample-plugin
 - API documentation: https://docs.obsidian.md
 - Developer policies: https://docs.obsidian.md/Developer+policies
 - Plugin guidelines: https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines
