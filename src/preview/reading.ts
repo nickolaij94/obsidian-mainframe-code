@@ -1,6 +1,15 @@
 import { MarkdownRenderChild, type MarkdownPostProcessorContext, type Plugin } from 'obsidian';
 import { langFromName } from '../languages';
-import { type CobolFence, findCobolFences, findPreviewBlocks, parseFence, type PreviewBlock } from './blocks';
+import {
+	type CobolFence,
+	findCobolFences,
+	findPreviewBlocks,
+	findQuotedFence,
+	normalizeCode,
+	parseFence,
+	type PreviewBlock,
+	type RenderedQuote,
+} from './blocks';
 import { buildPreview, type PreviewModel } from './model';
 import { renderPanel } from './panel';
 
@@ -31,16 +40,11 @@ function reportFailure(error: unknown) {
 	console.error('Mainframe Code Blocks: layout preview failed', error);
 }
 
-/** Block text as compared between the note and the rendered `pre`. */
-const normalized = (text: string) =>
-	text
-		.replace(/\r/g, '')
-		.split('\n')
-		.map((l) => l.trimEnd())
-		.join('\n')
-		.replace(/\n+$/, '');
+const codeOf = (pre: Element) => normalizeCode(pre.querySelector('code')?.textContent ?? '');
 
-const codeOf = (pre: Element) => normalized(pre.querySelector('code')?.textContent ?? '');
+/** Code blocks (`pre > code`) inside `box`, in order. */
+const codeBlocksIn = (box: Element) =>
+	Array.from(box.querySelectorAll<HTMLElement>('pre')).filter((p) => p.querySelector('code'));
 
 /**
  * The rendered quote holding `pre` (outermost callout or blockquote), or,
@@ -63,21 +67,35 @@ function containerOf(pre: HTMLElement): Element | null {
  * The note's COBOL block that `pre` shows, when its section does not start
  * at the fence (a block inside a callout or blockquote, rendered on its
  * own). Matches by code against every COBOL block, with or without
- * `preview`, and by position among blocks with the same code. Returns
- * nothing when it cannot tell which block this is: no panel beats the
- * wrong panel.
+ * `preview`, and by position among blocks with the same code. Without
+ * section info (Live Preview callouts), repeated code is told apart by the
+ * whole quote around it. Returns nothing when it cannot tell which block
+ * this is: no panel beats the wrong panel.
  */
-function locateFence(fences: CobolFence[], pre: HTMLElement, section: SectionLines | null): CobolFence | undefined {
+function locateFence(lines: string[], pre: HTMLElement, section: SectionLines | null): CobolFence | undefined {
 	const code = codeOf(pre);
-	let same = fences.filter((f) => normalized(f.code) === code);
+	let same = findCobolFences(lines, langFromName).filter((f) => normalizeCode(f.code) === code);
 	if (section) same = same.filter((f) => f.fenceLine >= section.lineStart && f.closeLine <= section.lineEnd);
 	if (same.length === 1) return same[0];
-	if (!section || same.length === 0) return undefined;
+	if (same.length === 0) return undefined;
 	const box = containerOf(pre);
 	if (!box) return undefined;
-	const rendered = Array.from(box.querySelectorAll<HTMLElement>('pre')).filter((p) => p.querySelector('code') && codeOf(p) === code);
+	if (!section) return findQuotedFence(lines, langFromName, renderedQuote(box, pre));
+	const rendered = codeBlocksIn(box).filter((p) => codeOf(p) === code);
 	if (rendered.length !== same.length) return undefined;
 	return same[rendered.indexOf(pre)];
+}
+
+/** What the quote around `pre` shows: its callout header and its code blocks. */
+function renderedQuote(box: Element, pre: HTMLElement): RenderedQuote {
+	const callout = box.matches('.callout') ? box : box.matches('blockquote') ? null : box.querySelector('.callout');
+	const blocks = codeBlocksIn(box);
+	return {
+		calloutType: callout?.getAttribute('data-callout') ?? null,
+		title: callout?.querySelector('.callout-title-inner')?.textContent?.trim() ?? null,
+		codes: blocks.map(codeOf),
+		index: blocks.indexOf(pre),
+	};
 }
 
 /** Hook for COBOL blocks in Reading view: adds a layout panel under ` ```cobol preview ` blocks. */
@@ -107,7 +125,7 @@ export function createReadingPreview(plugin: Plugin): PreviewHook {
 	) => {
 		// Cheap guard: most notes have no preview block at all.
 		if (!lines.some((l) => /preview/i.test(l))) return;
-		const fence = locateFence(findCobolFences(lines, langFromName), pre, section);
+		const fence = locateFence(lines, pre, section);
 		if (!fence?.preview) return;
 		const blocks = findPreviewBlocks(lines, langFromName);
 		const block = blocks.find((b) => b.fenceLine === fence.fenceLine);

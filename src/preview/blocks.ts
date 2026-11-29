@@ -52,6 +52,8 @@ interface Fenced {
 	closeLine: number;
 	text: string;
 	depth: number;
+	/** First line of the outermost quote holding the fence, or -1 at top level. */
+	quoteStart: number;
 	/** The outermost quote is a callout (`> [!type]`). */
 	callout: boolean;
 }
@@ -119,18 +121,109 @@ function scanFences(rawLines: string[]): Fenced[] {
 		}
 		// An unclosed fence swallows the rest of the note.
 		if (close < 0) break;
-		out.push({ info, fenceLine: i, closeLine: close, text: body.join('\n'), depth, callout: isCallout(lines, i, depth) });
+		const start = depth > 0 ? quoteStart(lines, i) : -1;
+		out.push({
+			info,
+			fenceLine: i,
+			closeLine: close,
+			text: body.join('\n'),
+			depth,
+			quoteStart: start,
+			callout: start >= 0 && calloutHeader(lines[start]!) !== null,
+		});
 		i = close;
 	}
 	return out;
 }
 
-/** Whether the quote holding line `i` starts with a callout header. */
-function isCallout(lines: string[], i: number, depth: number): boolean {
-	if (depth === 0) return false;
+/** First line of the quote holding line `i`. */
+function quoteStart(lines: string[], i: number): number {
 	let start = i;
 	while (start > 0 && quoteDepth(lines[start - 1]!) > 0) start--;
-	return /^\s*\[!/.test(unquote(lines[start]!, 1) ?? '');
+	return start;
+}
+
+/** Type and title from a callout's first line (`> [!type] Title`), or null. */
+function calloutHeader(line: string): { type: string; title: string } | null {
+	const m = /^\s*\[!([^\]]+)\][+-]?\s*(.*)$/.exec(unquote(line, 1) ?? '');
+	return m ? { type: m[1]!.trim().toLowerCase(), title: m[2]!.trim() } : null;
+}
+
+/** Block text as compared between the note and a rendered code block. */
+export const normalizeCode = (text: string) =>
+	text
+		.replace(/\r/g, '')
+		.split('\n')
+		.map((l) => l.trimEnd())
+		.join('\n')
+		.replace(/\n+$/, '');
+
+const toCobolFence = (f: Fenced): CobolFence => ({
+	fenceLine: f.fenceLine,
+	closeLine: f.closeLine,
+	code: f.text,
+	preview: f.info.preview,
+	quoted: f.depth > 0,
+});
+
+/** A rendered callout or blockquote, as read from the page. */
+export interface RenderedQuote {
+	/** The callout's type (`data-callout`), or null for a plain blockquote. */
+	calloutType: string | null;
+	/** The callout's title as shown, or null. */
+	title: string | null;
+	/** Normalized text of every code block in the quote, in order. */
+	codes: string[];
+	/** Which of `codes` is the block being looked up. */
+	index: number;
+}
+
+/**
+ * The note's COBOL block shown at `rendered.index` of a rendered quote, when
+ * Obsidian does not say where the quote is (Live Preview callouts). The
+ * quote must hold the same code blocks, in the same order; the callout's
+ * type and title break ties. If several quotes still fit, it answers only
+ * when they would all show the same panel (or none). Otherwise nothing: no
+ * panel beats the wrong panel.
+ */
+export function findQuotedFence(
+	lines: string[],
+	langOf: (name: string) => string | null,
+	rendered: RenderedQuote,
+): CobolFence | undefined {
+	const groups = new Map<number, Fenced[]>();
+	for (const f of scanFences(lines)) {
+		if (f.quoteStart < 0) continue;
+		const group = groups.get(f.quoteStart) ?? [];
+		group.push(f);
+		groups.set(f.quoteStart, group);
+	}
+	const candidates: { fence: Fenced; start: number }[] = [];
+	for (const [start, group] of groups) {
+		if (group.length !== rendered.codes.length) continue;
+		if (group.some((f, k) => normalizeCode(f.text) !== rendered.codes[k])) continue;
+		const fence = group[rendered.index];
+		const lang = fence ? langOf(fence.info.lang) : null;
+		if (fence && (lang === 'cobol' || lang === 'cobol-free')) candidates.push({ fence, start });
+	}
+	if (candidates.length === 0) return undefined;
+
+	const blocks = findPreviewBlocks(lines, langOf);
+	const panelOf = (f: Fenced) => {
+		const b = f.info.preview ? blocks.find((x) => x.fenceLine === f.fenceLine) : undefined;
+		return b ? JSON.stringify([b.lang, b.names, b.code, b.sample?.text, b.extraSample]) : '';
+	};
+	const pick = (list: typeof candidates) =>
+		list.length > 0 && list.every((c) => panelOf(c.fence) === panelOf(list[0]!.fence))
+			? toCobolFence(list[0]!.fence)
+			: undefined;
+	const headerFits = (start: number) => {
+		const header = calloutHeader(lines[start]!);
+		if (rendered.calloutType === null) return header === null;
+		if (!header || header.type !== rendered.calloutType.toLowerCase()) return false;
+		return !header.title || rendered.title === null || header.title === rendered.title.trim();
+	};
+	return pick(candidates) ?? pick(candidates.filter((c) => headerFits(c.start)));
 }
 
 /** Every COBOL block in the note, to match rendered blocks against. */
@@ -140,13 +233,7 @@ export function findCobolFences(lines: string[], langOf: (name: string) => strin
 			const lang = langOf(f.info.lang);
 			return lang === 'cobol' || lang === 'cobol-free';
 		})
-		.map((f) => ({
-			fenceLine: f.fenceLine,
-			closeLine: f.closeLine,
-			code: f.text,
-			preview: f.info.preview,
-			quoted: f.depth > 0,
-		}));
+		.map(toCobolFence);
 }
 
 export function findPreviewBlocks(lines: string[], langOf: (name: string) => string | null): PreviewBlock[] {

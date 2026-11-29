@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findCobolFences, findPreviewBlocks, parseFence } from '../../src/preview/blocks';
+import { findCobolFences, findPreviewBlocks, findQuotedFence, normalizeCode, parseFence } from '../../src/preview/blocks';
 
 const table: Record<string, string> = { cobol: 'cobol', cbl: 'cobol', 'cobol-free': 'cobol-free', jcl: 'jcl' };
 const langOf = (n: string): string | null => table[n.toLowerCase()] ?? null;
@@ -157,5 +157,80 @@ describe('review fixes (quoted blocks)', () => {
 			{ fenceLine: 0, closeLine: 2, code: '01 A PIC X.', preview: false, quoted: true },
 			{ fenceLine: 3, closeLine: 5, code: '01 B PIC X.', preview: true, quoted: false },
 		]);
+	});
+});
+
+describe('findQuotedFence (no section info: match the whole rendered quote)', () => {
+	const note = [
+		'> [!note] Callout',
+		'> ```cobol preview',
+		'> 01 CALL-REC PIC X.',
+		'> ```',
+		'',
+		'> [!note] Plain',
+		'> ```cobol',
+		'> 01 CALL-REC PIC X.',
+		'> ```',
+		'',
+		'> [!example] First',
+		'> ```cobol preview',
+		'> 01 DUP-REC PIC X.',
+		'> ```',
+		'> ```cobol-sample',
+		'> DUP-REC = "FIRST"',
+		'> ```',
+		'',
+		'> [!example] Second',
+		'> ```cobol preview',
+		'> 01 DUP-REC PIC X.',
+		'> ```',
+		'> ```cobol-sample',
+		'> DUP-REC = "SECOND"',
+		'> ```',
+	];
+	const quote = (calloutType: string | null, title: string | null, codes: string[], index = 0) => ({
+		calloutType,
+		title,
+		codes,
+		index,
+	});
+
+	it('tells same-code callouts apart by their other blocks', () => {
+		const first = findQuotedFence(note, langOf, quote('example', 'First', ['01 DUP-REC PIC X.', 'DUP-REC = "FIRST"']));
+		expect(first).toMatchObject({ fenceLine: 11, preview: true });
+		const second = findQuotedFence(note, langOf, quote('example', 'Second', ['01 DUP-REC PIC X.', 'DUP-REC = "SECOND"']));
+		expect(second).toMatchObject({ fenceLine: 19, preview: true });
+	});
+
+	it('falls back to the callout title when the blocks are identical', () => {
+		expect(findQuotedFence(note, langOf, quote('note', 'Callout', ['01 CALL-REC PIC X.']))).toMatchObject({
+			fenceLine: 1,
+			preview: true,
+		});
+		expect(findQuotedFence(note, langOf, quote('note', 'Plain', ['01 CALL-REC PIC X.']))).toMatchObject({
+			fenceLine: 6,
+			preview: false,
+		});
+	});
+
+	it('gives nothing when it still cannot tell', () => {
+		expect(findQuotedFence(note, langOf, quote(null, null, ['01 CALL-REC PIC X.']))).toBeUndefined();
+		expect(findQuotedFence(note, langOf, quote('note', 'Other', ['01 CALL-REC PIC X.']))).toBeUndefined();
+		expect(findQuotedFence(note, langOf, quote('example', 'First', ['01 DUP-REC PIC X.']))).toBeUndefined();
+	});
+
+	it('picks either of two callouts that would show the same panel', () => {
+		const twins = ['> [!note]', '> ```cobol preview', '> 01 R PIC X.', '> ```', '', '> [!note]', '> ```cobol preview', '> 01 R PIC X.', '> ```'];
+		expect(findQuotedFence(twins, langOf, quote('note', 'Note', ['01 R PIC X.']))).toMatchObject({ preview: true });
+	});
+
+	it('only returns COBOL blocks, at the rendered position', () => {
+		const mixed = ['> [!note] N', '> ```jcl', '> //A JOB', '> ```', '> ```cobol preview', '> 01 R PIC X.', '> ```'];
+		expect(findQuotedFence(mixed, langOf, quote('note', 'N', ['//A JOB', '01 R PIC X.'], 0))).toBeUndefined();
+		expect(findQuotedFence(mixed, langOf, quote('note', 'N', ['//A JOB', '01 R PIC X.'], 1))).toMatchObject({ fenceLine: 4 });
+	});
+
+	it('normalizes code the way the rendered block is read', () => {
+		expect(normalizeCode('a  \r\nb\n\n')).toBe('a\nb');
 	});
 });
