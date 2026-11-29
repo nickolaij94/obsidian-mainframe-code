@@ -1,6 +1,6 @@
 import { MarkdownRenderChild, type MarkdownPostProcessorContext, type Plugin } from 'obsidian';
 import { langFromName } from '../languages';
-import { findPreviewBlocks, parseFence, type PreviewBlock } from './blocks';
+import { type CobolFence, findCobolFences, findPreviewBlocks, parseFence, type PreviewBlock } from './blocks';
 import { buildPreview, type PreviewModel } from './model';
 import { renderPanel } from './panel';
 
@@ -35,22 +35,49 @@ function reportFailure(error: unknown) {
 const normalized = (text: string) =>
 	text
 		.replace(/\r/g, '')
-		.replace(/\n$/, '')
 		.split('\n')
 		.map((l) => l.trimEnd())
-		.join('\n');
+		.join('\n')
+		.replace(/\n+$/, '');
+
+const codeOf = (pre: Element) => normalized(pre.querySelector('code')?.textContent ?? '');
 
 /**
- * A block inside a callout or blockquote. Obsidian renders the quote's
- * content separately, so the section (if Obsidian gives one) starts at the
- * quote, not at the fence. Match the quoted preview block by its code,
- * preferring one inside the section.
+ * The rendered quote holding `pre` (outermost callout or blockquote), or,
+ * while Obsidian renders it on its own, the detached tree it sits in.
  */
-function findQuoted(blocks: PreviewBlock[], pre: HTMLElement, section: SectionLines | null): PreviewBlock | undefined {
-	const code = normalized(pre.querySelector('code')?.textContent ?? '');
-	const matches = blocks.filter((b) => b.quoted && normalized(b.code) === code);
-	if (!section) return matches[0];
-	return matches.find((b) => b.fenceLine >= section.lineStart && b.closeLine <= section.lineEnd) ?? matches[0];
+function containerOf(pre: HTMLElement): Element | null {
+	let box = pre.closest('.callout, blockquote');
+	while (box) {
+		const up = box.parentElement?.closest('.callout, blockquote') ?? null;
+		if (!up) return box;
+		box = up;
+	}
+	if (pre.isConnected) return null;
+	let root: Element = pre;
+	while (root.parentElement) root = root.parentElement;
+	return root;
+}
+
+/**
+ * The note's COBOL block that `pre` shows, when its section does not start
+ * at the fence (a block inside a callout or blockquote, rendered on its
+ * own). Matches by code against every COBOL block, with or without
+ * `preview`, and by position among blocks with the same code. Returns
+ * nothing when it cannot tell which block this is: no panel beats the
+ * wrong panel.
+ */
+function locateFence(fences: CobolFence[], pre: HTMLElement, section: SectionLines | null): CobolFence | undefined {
+	const code = codeOf(pre);
+	let same = fences.filter((f) => normalized(f.code) === code);
+	if (section) same = same.filter((f) => f.fenceLine >= section.lineStart && f.closeLine <= section.lineEnd);
+	if (same.length === 1) return same[0];
+	if (!section || same.length === 0) return undefined;
+	const box = containerOf(pre);
+	if (!box) return undefined;
+	const rendered = Array.from(box.querySelectorAll<HTMLElement>('pre')).filter((p) => p.querySelector('code') && codeOf(p) === code);
+	if (rendered.length !== same.length) return undefined;
+	return same[rendered.indexOf(pre)];
 }
 
 /** Hook for COBOL blocks in Reading view: adds a layout panel under ` ```cobol preview ` blocks. */
@@ -80,8 +107,10 @@ export function createReadingPreview(plugin: Plugin): PreviewHook {
 	) => {
 		// Cheap guard: most notes have no preview block at all.
 		if (!lines.some((l) => /preview/i.test(l))) return;
+		const fence = locateFence(findCobolFences(lines, langFromName), pre, section);
+		if (!fence?.preview) return;
 		const blocks = findPreviewBlocks(lines, langFromName);
-		const block = findQuoted(blocks, pre, section);
+		const block = blocks.find((b) => b.fenceLine === fence.fenceLine);
 		if (block) attach(ctx, pre, blocks, block);
 	};
 

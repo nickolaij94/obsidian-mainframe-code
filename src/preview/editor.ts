@@ -73,7 +73,7 @@ function buildWidgets(state: EditorState): DecorationSet {
 	// hook adds the panel inside them; only Source mode needs one from here.
 	const livePreview = state.field(editorLivePreviewField, false) ?? false;
 	for (const block of findPreviewBlocks(text.split('\n'), langFromName)) {
-		if (block.quoted && livePreview) continue;
+		if (block.callout && livePreview) continue;
 		const key = keyFor(block);
 		try {
 			let cached = modelCache.get(key);

@@ -19,6 +19,8 @@ export interface PreviewBlock {
 	extraSample: boolean;
 	/** Inside a blockquote or callout (`> ` lines); `code` has the markers stripped. */
 	quoted: boolean;
+	/** Inside a callout (`> [!type]`), which Live Preview draws as a rendered widget. */
+	callout: boolean;
 }
 
 export function parseFence(line: string): FenceInfo | null {
@@ -50,6 +52,17 @@ interface Fenced {
 	closeLine: number;
 	text: string;
 	depth: number;
+	/** The outermost quote is a callout (`> [!type]`). */
+	callout: boolean;
+}
+
+/** A COBOL code block, with or without `preview`. */
+export interface CobolFence {
+	fenceLine: number;
+	closeLine: number;
+	code: string;
+	preview: boolean;
+	quoted: boolean;
 }
 
 const QUOTE_LEVEL = /^ {0,3}> ?/;
@@ -82,13 +95,13 @@ function scanFences(rawLines: string[]): Fenced[] {
 		if (!info) continue;
 		const ch = info.marker[0]!;
 		let close = -1;
-		let quoteEnded = false;
+		let quoteEnd = -1;
 		const body: string[] = [];
 		for (let j = i + 1; j < lines.length; j++) {
 			const inner = unquote(lines[j]!, depth);
 			// The quote ended before the fence closed: the block ends with it.
 			if (inner === null) {
-				quoteEnded = true;
+				quoteEnd = j;
 				break;
 			}
 			// A closing fence may be indented by up to three spaces.
@@ -99,13 +112,41 @@ function scanFences(rawLines: string[]): Fenced[] {
 			}
 			body.push(inner);
 		}
-		if (quoteEnded) continue;
+		// Its body is code, not more fences: resume after the quote.
+		if (quoteEnd >= 0) {
+			i = quoteEnd - 1;
+			continue;
+		}
 		// An unclosed fence swallows the rest of the note.
 		if (close < 0) break;
-		out.push({ info, fenceLine: i, closeLine: close, text: body.join('\n'), depth });
+		out.push({ info, fenceLine: i, closeLine: close, text: body.join('\n'), depth, callout: isCallout(lines, i, depth) });
 		i = close;
 	}
 	return out;
+}
+
+/** Whether the quote holding line `i` starts with a callout header. */
+function isCallout(lines: string[], i: number, depth: number): boolean {
+	if (depth === 0) return false;
+	let start = i;
+	while (start > 0 && quoteDepth(lines[start - 1]!) > 0) start--;
+	return /^\s*\[!/.test(unquote(lines[start]!, 1) ?? '');
+}
+
+/** Every COBOL block in the note, to match rendered blocks against. */
+export function findCobolFences(lines: string[], langOf: (name: string) => string | null): CobolFence[] {
+	return scanFences(lines)
+		.filter((f) => {
+			const lang = langOf(f.info.lang);
+			return lang === 'cobol' || lang === 'cobol-free';
+		})
+		.map((f) => ({
+			fenceLine: f.fenceLine,
+			closeLine: f.closeLine,
+			code: f.text,
+			preview: f.info.preview,
+			quoted: f.depth > 0,
+		}));
 }
 
 export function findPreviewBlocks(lines: string[], langOf: (name: string) => string | null): PreviewBlock[] {
@@ -122,6 +163,7 @@ export function findPreviewBlocks(lines: string[], langOf: (name: string) => str
 			code: f.text,
 			extraSample: false,
 			quoted: f.depth > 0,
+			callout: f.callout,
 		};
 		if (f.info.names) block.names = f.info.names;
 		const next = fences[idx + 1];

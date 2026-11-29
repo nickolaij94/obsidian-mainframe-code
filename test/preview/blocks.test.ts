@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPreviewBlocks, parseFence } from '../../src/preview/blocks';
+import { findCobolFences, findPreviewBlocks, parseFence } from '../../src/preview/blocks';
 
 const table: Record<string, string> = { cobol: 'cobol', cbl: 'cobol', 'cobol-free': 'cobol-free', jcl: 'jcl' };
 const langOf = (n: string): string | null => table[n.toLowerCase()] ?? null;
@@ -130,5 +130,32 @@ describe('blocks inside callouts and blockquotes', () => {
 	it('keeps a quote character inside a top-level block', () => {
 		const [b] = findPreviewBlocks(['```cobol preview', '> 01 R PIC X.', '```'], langOf);
 		expect(b?.code).toBe('> 01 R PIC X.');
+	});
+});
+
+describe('review fixes (quoted blocks)', () => {
+	it('tells callouts from plain blockquotes', () => {
+		const [c] = findPreviewBlocks(['> [!note] C', '> ```cobol preview', '> 01 R PIC X.', '> ```'], langOf);
+		expect(c?.callout).toBe(true);
+		const [q] = findPreviewBlocks(['> Some text', '>', '> ```cobol preview', '> 01 R PIC X.', '> ```'], langOf);
+		expect(q).toMatchObject({ quoted: true, callout: false });
+		const [t] = findPreviewBlocks(['```cobol preview', '01 R PIC X.', '```'], langOf);
+		expect(t?.callout).toBe(false);
+	});
+
+	it('does not rescan the body of a quoted fence left open', () => {
+		const lines = ['> ~~~cobol', '> ```cobol preview', '> 01 R PIC X.', '> ```', 'outside'];
+		expect(findPreviewBlocks(lines, langOf)).toEqual([]);
+	});
+
+	it('lists every COBOL fence, with or without preview', () => {
+		const fences = findCobolFences(
+			['> ```cobol', '> 01 A PIC X.', '> ```', '```cbl preview', '01 B PIC X.', '```', '```jcl', '//J JOB', '```'],
+			langOf,
+		);
+		expect(fences).toEqual([
+			{ fenceLine: 0, closeLine: 2, code: '01 A PIC X.', preview: false, quoted: true },
+			{ fenceLine: 3, closeLine: 5, code: '01 B PIC X.', preview: true, quoted: false },
+		]);
 	});
 });
