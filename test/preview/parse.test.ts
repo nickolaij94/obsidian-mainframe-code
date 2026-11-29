@@ -269,3 +269,30 @@ SKIP3
 		expect(records[0]!.children[0]!.value).toMatchObject({ text: 'EJECT' });
 	});
 });
+
+describe('review fixes (listing control)', () => {
+	it('keeps the words as data names when they are not alone on their line', () => {
+		const { records, warnings } = parse(`01 R.
+  05 SKIP1 PIC X.
+  05 EJECT PIC X.
+  05 TITLE PIC X.`);
+		expect(warnings).toEqual([]);
+		expect(names(records[0]!.children)).toEqual(['SKIP1', 'EJECT', 'TITLE']);
+	});
+
+	it('drops one standing alone in the middle of an entry', () => {
+		const { records, warnings } = parse(`01 R.
+  05 A
+  EJECT
+  PIC X.`);
+		expect(warnings).toEqual([]);
+		expect(records[0]!.children[0]).toMatchObject({ name: 'A', picture: { source: 'X' } });
+	});
+
+	it('works in fixed format', () => {
+		const src = ['       01  R.', '           EJECT', '           05  A  PIC X.', "           TITLE 'T'", '           05  B  PIC X.'];
+		const { records, warnings } = parseDataItems(tokenize(extractSource(src.join('\n'), 'fixed').lines));
+		expect(warnings).toEqual([]);
+		expect(names(records[0]!.children)).toEqual(['A', 'B']);
+	});
+});
