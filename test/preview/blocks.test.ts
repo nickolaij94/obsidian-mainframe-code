@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { findPreviewBlocks, parseFence } from '../../src/preview/blocks';
+
+const table: Record<string, string> = { cobol: 'cobol', cbl: 'cobol', 'cobol-free': 'cobol-free', jcl: 'jcl' };
+const langOf = (n: string): string | null => table[n.toLowerCase()] ?? null;
+
+describe('parseFence', () => {
+	it('reads preview and names', () => {
+		expect(parseFence('```cobol preview')).toMatchObject({ lang: 'cobol', preview: true, marker: '```' });
+		expect(parseFence('```cbl preview=h1,detail-line')).toMatchObject({
+			lang: 'cbl',
+			preview: true,
+			names: ['H1', 'DETAIL-LINE'],
+		});
+		expect(parseFence('```cobol previews')?.preview).toBe(false);
+		expect(parseFence('```cobol Ruler preview')?.words).toEqual(['ruler', 'preview']);
+	});
+
+	it('rejects indented and quoted fences', () => {
+		expect(parseFence('> ```cobol preview')).toBeNull();
+		expect(parseFence('  ```cobol preview')).toBeNull();
+	});
+});
+
+describe('findPreviewBlocks', () => {
+	it('pairs a preview block with the next sample block', () => {
+		const blocks = findPreviewBlocks(
+			['# T', '```cobol preview', '01 R PIC X.', '```', 'text', '```cobol-sample', 'R', '```'],
+			langOf,
+		);
+		expect(blocks).toHaveLength(1);
+		expect(blocks[0]).toMatchObject({ fenceLine: 1, closeLine: 3, code: '01 R PIC X.', lang: 'cobol', extraSample: false });
+		expect(blocks[0]!.sample).toEqual({ fenceLine: 5, closeLine: 7, text: 'R' });
+	});
+
+	it('does not pair across another block', () => {
+		const blocks = findPreviewBlocks(
+			['```cobol preview', 'A', '```', '```jcl', 'X', '```', '```cobol-sample', 'R', '```'],
+			langOf,
+		);
+		expect(blocks[0]!.sample).toBeUndefined();
+	});
+
+	it('flags a second sample block', () => {
+		const blocks = findPreviewBlocks(
+			['```cobol preview', 'A', '```', '```cobol-sample', 'R', '```', '```cobol-sample', 'S', '```'],
+			langOf,
+		);
+		expect(blocks[0]!.extraSample).toBe(true);
+	});
+
+	it('handles tilde and longer fences', () => {
+		expect(findPreviewBlocks(['~~~cobol preview', 'A', '~~~'], langOf)).toHaveLength(1);
+		expect(findPreviewBlocks(['````cobol preview', 'A', '```'], langOf)).toEqual([]);
+	});
+
+	it('ignores unclosed blocks and blocks without preview', () => {
+		expect(findPreviewBlocks(['```cobol preview', 'A'], langOf)).toEqual([]);
+		expect(findPreviewBlocks(['```cobol', 'A', '```'], langOf)).toEqual([]);
+	});
+
+	it('carries names and cobol-free', () => {
+		const [b] = findPreviewBlocks(['```cobol-free preview=a', 'A', '```'], langOf);
+		expect(b).toMatchObject({ lang: 'cobol-free', names: ['A'] });
+	});
+});
