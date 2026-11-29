@@ -67,3 +67,23 @@ export interface DataItem {
 	line: number;
 	section: 'working-storage' | 'file' | 'local-storage' | 'linkage' | 'none';
 }
+
+/** One storage field of a record: an elementary item, or a group item with VALUE. */
+export interface Field {
+	/** NAME, or NAME(i) / NAME(i,j) for OCCURS (1-based, outer index first). */
+	path: string;
+	name: string;
+	/** Byte offset from the start of the record. */
+	offset: number;
+	length: number;
+	item: DataItem;
+	/** True for a group item with VALUE, emitted as one field with its children not emitted. */
+	groupValue: boolean;
+}
+
+export interface RecordLayout {
+	name: string;
+	length: number;
+	fields: Field[];
+	item: DataItem;
+}
