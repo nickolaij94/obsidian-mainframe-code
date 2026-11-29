@@ -83,7 +83,7 @@ export function extractSource(blockText: string, format: 'fixed' | 'free'): { li
 				if (used < width) prev.text += ' '.repeat(width - used);
 				const rest = text.slice(at + 1);
 				prev.text += rest;
-				segLen[last] = rest.length;
+				segLen[last] = text.length;
 				return;
 			}
 			warnings.push({ message: 'Continuation line has no open literal to continue', line });

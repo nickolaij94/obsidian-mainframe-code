@@ -39,6 +39,19 @@ describe('extractSource fixed', () => {
 		expect(toks[toks.length - 1].kind).toBe('period');
 	});
 
+	it('pads middle continuation segments to column 72', () => {
+		const t1 = "    05 F PIC X(90) VALUE 'AAAA";
+		const l1 = fixed('000100', ' ', t1);
+		const l2 = fixed('000200', '-', "    'BBBB");
+		const l3 = fixed('000300', '-', "    'CCCC'.");
+		const { lines } = extractSource([l1, l2, l3].join('\n'), 'fixed');
+		const lit = tokenize(lines).find((t) => t.kind === 'literal')!;
+		const seg1 = 'AAAA'.padEnd(65 - (t1.indexOf("'") + 1));
+		const seg2 = 'BBBB'.padEnd(65 - 5);
+		expect(lit.text).toBe(seg1 + seg2 + 'CCCC');
+		expect(lit.text.length).toBe(65 - 26 + 60 + 4);
+	});
+
 	it('warns on a continuation without an open literal', () => {
 		const r = extractSource(fixed('000100', ' ', '05 X.') + '\n' + fixed('000200', '-', "'A'."), 'fixed');
 		expect(r.lines).toHaveLength(2);
