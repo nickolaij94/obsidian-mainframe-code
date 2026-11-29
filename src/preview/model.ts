@@ -32,6 +32,9 @@ const MAX_LINES = 5000;
 /** Work allowed per block: about six records of the largest size, or 200,000 printed characters. */
 const BLOCK_BUDGET = 200_000;
 
+/** Warnings listed under a panel; the rest are counted. */
+const MAX_WARNINGS = 200;
+
 const formatWarning = (w: Warning): string => (w.line === undefined ? w.message : `Line ${w.line}: ${w.message}`);
 
 /** Sample block warnings carry their own "Line N: " prefix; show them as "Sample line N: ". */
@@ -56,9 +59,13 @@ export function buildPreview(input: PreviewInput): PreviewModel {
 		return model;
 	}
 
-	const messages: string[] = [];
+	// A Set keeps this linear; past MAX_WARNINGS only a count is kept.
+	const messages = new Set<string>();
+	let hidden = 0;
 	const add = (text: string) => {
-		if (!messages.includes(text)) messages.push(text);
+		if (messages.has(text)) return;
+		if (messages.size < MAX_WARNINGS) messages.add(text);
+		else hidden++;
 	};
 
 	const source = extractSource(input.code, input.format);
@@ -126,7 +133,8 @@ export function buildPreview(input: PreviewInput): PreviewModel {
 			const layout = layoutOf(record);
 			used.add(layout);
 			if (layout.tooLarge) continue;
-			if (!spend(rowCost(layout))) break;
+			// Each key given in the row is looked up and may warn: charge it too.
+			if (!spend(rowCost(layout) + (row.values?.size ?? 0))) break;
 			const text = render(layout, 0, row.values);
 			if (last && last.record === layout.name) last.lines.push(text);
 			else {
@@ -169,7 +177,8 @@ export function buildPreview(input: PreviewInput): PreviewModel {
 	}
 
 	lineWarnings.flat().forEach((w) => add(formatWarning(w)));
-	model.warnings = messages;
+	model.warnings = [...messages];
+	if (hidden > 0) model.warnings.push(`…and ${hidden.toLocaleString('en-US')} more warnings`);
 	if (cutShort) model.notes.push('Preview cut short: this block prints too much to show in full');
 	if (!model.sections.length && !model.notes.length) model.notes.push('No print lines found');
 	return model;

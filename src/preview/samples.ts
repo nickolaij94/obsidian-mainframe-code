@@ -89,13 +89,30 @@ export function generatedRowCount(layout: RecordLayout): number {
 	return Math.max(1, ...layout.fields.map((f) => fieldVariants(f).length));
 }
 
-function descendants(item: DataItem): DataItem[] {
-	return item.children.flatMap((c) => [c, ...descendants(c)]);
-}
+/** Per layout: item name -> name of the first group VALUE item that contains it. Built once. */
+const heldBy = new WeakMap<RecordLayout, Map<string, string>>();
 
 /** Name of the group VALUE item that contains an item with this (subscript-free) name, if any. */
 function groupHolding(layout: RecordLayout, name: string): string | undefined {
-	return layout.fields.find((f) => f.groupValue && descendants(f.item).some((d) => d.name === name))?.name;
+	let map = heldBy.get(layout);
+	if (!map) {
+		map = new Map();
+		// Each item once, however many occurrences of it the layout has.
+		const seen = new Set<DataItem>();
+		const walk = (item: DataItem, group: string) => {
+			for (const c of item.children) {
+				if (!map!.has(c.name)) map!.set(c.name, group);
+				walk(c, group);
+			}
+		};
+		for (const f of layout.fields) {
+			if (!f.groupValue || seen.has(f.item)) continue;
+			seen.add(f.item);
+			walk(f.item, f.name);
+		}
+		heldBy.set(layout, map);
+	}
+	return map.get(name);
 }
 
 export function renderLine(

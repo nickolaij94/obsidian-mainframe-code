@@ -167,3 +167,27 @@ describe('review fixes (security: many distinct large pictures)', () => {
 		expect(m.warnings.some((w) => w.includes('PICTUREs in this block are too large in all'))).toBe(true);
 	});
 });
+
+describe('review fixes (security: sample keys and warnings)', () => {
+	it('checks thousands of unknown keys quickly', () => {
+		const sample = 'R: ' + Array.from({ length: 20000 }, (_, i) => `Q${i} = 1`).join(', ');
+		const start = Date.now();
+		const m = buildPreview({ code: '01 R. 05 G OCCURS 16000 VALUE SPACES. 10 H PIC X.', format: 'free', sample, extraSample: false });
+		expect(Date.now() - start).toBeLessThan(1500);
+		expect(m.warnings.length).toBeLessThanOrEqual(201);
+	});
+
+	it('caps the warnings listed and counts the rest', () => {
+		const sample = Array.from({ length: 3000 }, (_, r) => 'R: ' + Array.from({ length: 30 }, (_, i) => `Q${r}X${i} = 1`).join(', ')).join('\n');
+		const start = Date.now();
+		const m = buildPreview({ code: "01 R. 05 FILLER PIC X(10) VALUE 'A'.", format: 'free', sample, extraSample: false });
+		expect(Date.now() - start).toBeLessThan(1500);
+		expect(m.warnings).toHaveLength(201);
+		expect(m.warnings[200]).toMatch(/^…and [\d,]+ more warnings$/);
+	});
+
+	it('still names the group VALUE that holds a key', () => {
+		const m = buildPreview({ code: '01 R. 05 G VALUE SPACES. 10 H PIC X. 05 FILLER PIC X VALUE "A".', format: 'free', sample: 'R: H = 1', extraSample: false });
+		expect(m.warnings).toContain('R: H is inside group VALUE G, value ignored');
+	});
+});
