@@ -61,11 +61,11 @@ export function buildPreview(input: PreviewInput): PreviewModel {
 
 	// A Set keeps this linear; past MAX_WARNINGS only a count is kept.
 	const messages = new Set<string>();
-	let hidden = 0;
+	const hidden = new Set<string>();
 	const add = (text: string) => {
 		if (messages.has(text)) return;
 		if (messages.size < MAX_WARNINGS) messages.add(text);
-		else hidden++;
+		else hidden.add(text);
 	};
 
 	const source = extractSource(input.code, input.format);
@@ -178,7 +178,7 @@ export function buildPreview(input: PreviewInput): PreviewModel {
 
 	lineWarnings.flat().forEach((w) => add(formatWarning(w)));
 	model.warnings = [...messages];
-	if (hidden > 0) model.warnings.push(`…and ${hidden.toLocaleString('en-US')} more warnings`);
+	if (hidden.size > 0) model.warnings.push(`…and ${hidden.size.toLocaleString('en-US')} more warnings`);
 	if (cutShort) model.notes.push('Preview cut short: this block prints too much to show in full');
 	if (!model.sections.length && !model.notes.length) model.notes.push('No print lines found');
 	return model;
