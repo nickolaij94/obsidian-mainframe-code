@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { extractSource } from '../../src/preview/source';
+import { tokenize } from '../../src/preview/tokenize';
+
+/** Builds a line with `text` starting at column 8 and `id` at column 73. */
+const fixed = (seq: string, ind: string, text: string, id = '') =>
+	seq + ind + (id ? text.padEnd(65) + id : text);
+
+const words = (src: string) => tokenize([{ text: src, line: 1 }]).map((t) => `${t.kind}:${t.text}`);
+
+describe('extractSource fixed', () => {
+	it('keeps columns 8 to 72', () => {
+		const r = extractSource(fixed('000100', ' ', '01  HEADING-1.', 'RPT00010'), 'fixed');
+		expect(r.lines).toEqual([{ text: '01  HEADING-1.'.padEnd(65), line: 1 }]);
+		expect(r.warnings).toEqual([]);
+	});
+
+	it('drops comment and debug lines and blanks short lines', () => {
+		const block = [
+			fixed('000100', '*', 'COMMENT'),
+			fixed('000200', '/', 'PAGE'),
+			fixed('000300', 'D', 'DEBUG'),
+			fixed('000400', 'd', 'DEBUG'),
+			'abc',
+		].join('\n');
+		expect(extractSource(block, 'fixed').lines).toEqual([{ text: '', line: 5 }]);
+	});
+
+	it('joins continued literals through column 72', () => {
+		const l1 = fixed('000200', ' ', "    05 FILLER PIC X(70) VALUE 'ABCDEFGHIJ");
+		const l2 = fixed('000300', '-', "    'KLMNOP'.");
+		const { lines } = extractSource(l1 + '\n' + l2, 'fixed');
+		const toks = tokenize(lines);
+		const first = l1.slice(7, 72);
+		const quoteAt = first.indexOf("'");
+		const expected = 'ABCDEFGHIJ'.padEnd(72 - 7 - quoteAt - 1) + 'KLMNOP';
+		const lit = toks.find((t) => t.kind === 'literal')!;
+		expect(lit.text).toBe(expected);
+		expect(toks[toks.length - 1].kind).toBe('period');
+	});
+
+	it('warns on a continuation without an open literal', () => {
+		const r = extractSource(fixed('000100', ' ', '05 X.') + '\n' + fixed('000200', '-', "'A'."), 'fixed');
+		expect(r.lines).toHaveLength(2);
+		expect(r.warnings).toHaveLength(1);
+	});
+
+	it('expands tabs with one warning', () => {
+		const r = extractSource('\tPIC\n\tX', 'fixed');
+		expect(r.warnings).toEqual([{ message: 'Tab characters expanded to 8 columns', line: 1 }]);
+		expect(r.lines[0].text.indexOf('PIC')).toBe(1); // column 9
+	});
+});
+
+describe('extractSource free', () => {
+	it('removes *> comments outside literals', () => {
+		const { lines } = extractSource('       05 X PIC X. *> note\n  VALUE "*> kept".', 'free');
+		expect(tokenize(lines).map((t) => t.text)).toEqual(['05', 'X', 'PIC', 'X', '.', 'VALUE', '*> kept', '.']);
+	});
+});
+
+describe('tokenize', () => {
+	it('splits periods from pictures', () => {
+		expect(words('05 AMT PIC $$,$$9.99-. 05 Y PIC 9(3)V99.')).toEqual([
+			'word:05', 'word:AMT', 'word:PIC', 'word:$$,$$9.99-', 'period:.',
+			'word:05', 'word:Y', 'word:PIC', 'word:9(3)V99', 'period:.',
+		]);
+	});
+
+	it('handles literals', () => {
+		const t = tokenize([{ text: "VALUE 'IT''S'.", line: 3 }]);
+		expect(t[1]).toEqual({ kind: 'literal', text: "IT'S", line: 3, quote: "'" });
+		expect(t[2].kind).toBe('period');
+		expect(tokenize([{ text: 'VALUE "A, B".', line: 1 }])[1]).toMatchObject({ text: 'A, B', quote: '"' });
+	});
+
+	it('keeps numeric words and drops separators', () => {
+		expect(words('VALUE -12.5.')).toEqual(['word:VALUE', 'word:-12.5', 'period:.']);
+		expect(words('A, B; C')).toEqual(['word:A', 'word:B', 'word:C']);
+	});
+});
