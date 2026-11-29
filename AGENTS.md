@@ -26,7 +26,11 @@ Obsidian renders code blocks with two engines, and the plugin hooks both:
 
 **Column guides and fit** (`src/guides/`): COBOL/JCL lines never wrap. In narrow views the code font shrinks so 80 columns fit (`fit.ts`, minimum size from settings, default 9px). This was chosen deliberately over sideways scrolling in the editor.
 
-**Settings** (`src/settings.ts`): Obsidian's declarative settings API (1.13+, hence `minAppVersion` 1.13.0). Options: guides per language, guide strength and colour, shrink to fit with a minimum size, extra fence names. Body-level settings (guide colour and strength, the `mfc-no-fit` class) are applied to **every window's** body, because since Obsidian 1.15 Settings opens in its own window and `activeDocument` would point there.
+**Layout preview** (`src/preview/`): shows printed report lines under a ` ```cobol preview ` block, built from its data definitions (design: `docs/superpowers/specs/2026-11-28-layout-preview-design.md`). The **engine** is pure TypeScript and must not import `obsidian`, `@codemirror/*`, `src/settings.ts` or `src/languages.ts`, so it is unit tested and can later feed an interpreter: `source.ts` (extracts DATA DIVISION text with a line map; the seam for future copybooks), `tokenize.ts` and `parse.ts` (data items), `picture.ts` (PICTURE model and numeric editing), `layout.ts` (offsets, OCCURS), `samples.ts` (generated values and `cobol-sample` rows), `model.ts` (records and samples to panel lines and warnings), `blocks.ts` (fence parsing, pairing a block with its sample block), `types.ts`. The **adapters** are `reading.ts` (Reading view: reads the fence line through `getSectionInfo`, and rebuilds on `metadataCache` `changed` so a sample-only edit doesn't leave a stale panel), `editor.ts` (a CodeMirror StateField with block widgets) and `panel.ts` (DOM). Editing rules follow IBM Enterprise COBOL for z/OS; when unsure, warn rather than print something the compiler wouldn't. v1 skips fences in callouts, blockquotes and lists.
+
+**Column ruler** (`src/guides/ruler.ts`; `makeRuler` in `src/ruler.ts`): an optional `----+----1` line above fixed-format blocks, from the **Column ruler** setting or the `ruler` fence word. Never for `cobol-free`. Shared with the preview panel.
+
+**Settings** (`src/settings.ts`): Obsidian's declarative settings API (1.13+, hence `minAppVersion` 1.13.0). Options: guides per language, column ruler, guide strength and colour, shrink to fit with a minimum size, extra fence names. Body-level settings (guide colour and strength, the `mfc-no-fit` class) are applied to **every window's** body, because since Obsidian 1.15 Settings opens in its own window and `activeDocument` would point there.
 
 **Styles** (`styles.css`): guides, shrink to fit, and colours: `mfc-t-*` token classes and `mfc-seq` / `mfc-ind` / `mfc-id` area classes, built on the theme's `--code-*` variables.
 
@@ -38,14 +42,16 @@ Obsidian renders code blocks with two engines, and the plugin hooks both:
 - `src/render-block.ts`: Reading view renderer for any language.
 - `src/guides/`: `reading.ts` (post-processor and per-block child), `editor.ts` (ViewPlugin), `fit.ts` (shrink to fit).
 - `src/cobol/`, `src/jcl/`: language rules (above).
+- `src/preview/`: layout preview engine and adapters (above). Tests in `test/preview/`.
+- `src/ruler.ts`: `makeRuler`, shared by the column ruler and the preview panel.
 - `src/settings.ts`: settings model, validation and tab.
 - `scripts/screenshots.mjs`, `scripts/screenshot-settings.mjs`: README screenshots (see Testing).
 
 ## Build and tooling
 
 - npm and esbuild; Node 20 or later (CI lints on Node 20, 22 and 24).
-- `npm install`, then `npm run dev` (watch build, rewrites `main.js`), `npm run build` (type-check and production build), `npm run lint`.
-- Lint uses `eslint-plugin-obsidianmd`, the same rules as Obsidian's automated release review. CI lints every push.
+- `npm install`, then `npm run dev` (watch build, rewrites `main.js`), `npm run build` (type-check and production build), `npm run lint`, `npm test` (Vitest, tests in `test/`; they cover the engine and need no Obsidian).
+- Lint uses `eslint-plugin-obsidianmd`, the same rules as Obsidian's automated release review. CI builds, runs `npm test` and lints every push.
 - The `obsidian` type package is pinned to an exact version; bump it on purpose, not via `latest`.
 
 ## Rules

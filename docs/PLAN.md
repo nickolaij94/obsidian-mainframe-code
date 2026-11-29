@@ -157,7 +157,8 @@ Existing plugins prove the pattern: Codeblock Customizer, Code Styler, Extended 
 ## 8. Future plans and goals
 
 ### Near term (v1.x) – make code blocks smarter
-- **Column ruler header** like ISPF `COLS` (`----+----1----+----2…`) above a block, turned on per block or by setting.
+- ~~**Column ruler header**~~ like ISPF `COLS` (`----+----1----+----2…`) above a block, turned on per block or by setting. **Done:** **Column ruler** setting and `ruler` fence word.
+- ~~**Printed-line preview**~~ of report lines built from the data definitions, under a ` ```cobol preview ` block, with `cobol-sample` test values. **Done** (design: `docs/superpowers/specs/2026-11-28-layout-preview-design.md`). Still open: copybook (`COPY`) resolution, and option C, running the PROCEDURE DIVISION.
 - **Column 72 warning.** Highlight any text that runs past col 72 (silent truncation is a classic bug).
 - **Indicator-aware styling.** Grey out `*` comment lines, mark `-` continuation and `D` debug lines.
 - **Commands:** strip or renumber sequence numbers; convert tabs to spaces; copy a block without columns 1–6 / 73–80.
@@ -166,9 +167,9 @@ Existing plugins prove the pattern: Codeblock Customizer, Code Styler, Extended 
 
 ### Mid term (v2) – understanding code
 - **PIC clause hover:** show the byte length and type of a field (`PIC S9(7)V99 COMP-3` → 5 bytes, packed decimal).
-- **Record layout view:** render a copybook or `01` level as a table with offset, length and type for each field. Very useful when reading dumps or file layouts.
+- **Record layout view** (not built; the layout preview engine already computes offsets and lengths): render a copybook or `01` level as a table with offset, length and type for each field. Very useful when reading dumps or file layouts.
 - **Outline panel:** divisions, sections and paragraphs in a side view, with click-to-jump.
-- **Copybook linking:** `COPY MEMBER` becomes a link to a note or `.cpy` file named `MEMBER` in the vault.
+- **Copybook linking** (the layout preview also needs `COPY` resolved): `COPY MEMBER` becomes a link to a note or `.cpy` file named `MEMBER` in the vault.
 - **JCL linking:** link `PGM=` to the program's note and `DSN=` to a dataset note; list which jobs use a dataset.
 - **Snippets/templates:** common job skeletons (IEFBR14 allocate/delete, IDCAMS DEFINE CLUSTER, SORT, IGYWCL compile-and-link).
 

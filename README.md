@@ -15,6 +15,8 @@ Paste a COBOL program or a JCL job into a note and it looks the way it does in I
 - **Column guides.** Thin vertical lines show the fixed-format columns.
   - COBOL: after columns 6, 7, 11 and 72 (sequence area, indicator, Area A, end of Area B).
   - JCL: after columns 2, 10, 16, 71 and 72 (`//`, name field, continuation limit, continuation column).
+- **Column ruler.** An optional ISPF `COLS`-style ruler (`----+----1----+----2…`) above fixed-format blocks. See [Column ruler](#column-ruler).
+- **Layout preview.** Printed report lines under a COBOL block, built from its data definitions, without compiling anything. See [Layout preview](#layout-preview).
 - **COBOL highlighting**, the same in every view:
   - keywords, built-ins, figurative constants, numbers, strings;
   - sequence numbers (cols 1–6) and the identification area (cols 73–80) are dimmed;
@@ -72,11 +74,88 @@ You can add more fence names in the settings.
 | Setting                      | Default             |                                                               |
 | ---------------------------- | ------------------- | ------------------------------------------------------------- |
 | COBOL guides / JCL guides    | On                  | Show column guides per language.                              |
+| Column ruler                 | Off                 | Show a column ruler above every `cobol` and `jcl` block.      |
 | Guide strength               | 55%                 | How visible the guide lines are.                              |
 | Custom guide colour          | Off                 | Use your own colour instead of the theme's faint text colour. |
 | Shrink to fit                | On                  | Shrink the code font in narrow views so 80 columns fit.       |
 | Smallest font size           | 9px                 | Shrink to fit never goes below this. Can make even smaller.   |
 | More COBOL / JCL fence names | `cbl, cob, cpy` / – | Extra fence names for each language.                          |
+
+## Column ruler
+
+Turn on **Column ruler** in the settings to show a ruler line above every ` ```cobol ` and ` ```jcl ` block, or add the word `ruler` to one block's opening fence:
+
+````markdown
+```jcl ruler
+//HELLO    JOB (ACCT),'HELLO',CLASS=A,MSGCLASS=X
+```
+````
+
+The ruler is 80 columns wide and uses the code font, so its marks line up with the guides and the code. It isn't part of the code: copying the block doesn't copy it. It works in all three views. `cobol-free` never gets a ruler, because it has no columns. In callouts it shows in Reading view when the setting is on; the `ruler` fence word only works on unindented fences.
+
+## Layout preview
+
+See what a report program prints without compiling it. Add `preview` to a COBOL block's opening fence and a panel under the block shows the printed lines, built from the program's own data definitions. Each record gets its name and length in bytes, a column ruler and its lines. Blocks without `preview` look exactly as before.
+
+````markdown
+```cobol preview
+       WORKING-STORAGE SECTION.
+       01  HEADING-1.
+           05  FILLER        PIC X(21) VALUE ' CUSTOMER NAME'.
+           05  FILLER        PIC X(14) VALUE 'BALANCE'.
+       01  DETAIL-LINE.
+           05  FILLER        PIC X     VALUE SPACE.
+           05  CUST-NAME     PIC X(20).
+           05  CUST-BAL      PIC $$,$$$,$$9.99-.
+       01  TOTAL-LINE.
+           05  FILLER        PIC X(21) VALUE ' TOTAL'.
+           05  TOT-BAL       PIC $$,$$$,$$9.99-.
+```
+````
+
+Without more input, every field shows a value that fills its picture. Edited amounts get up to three rows: the largest value, a small value (to show zero suppression) and a negative one.
+
+### Your own test values
+
+A ` ```cobol-sample ` block right after the preview block (text between them is fine, another code block is not) gives real values. One row is one printed line, in output order, and the panel shows only the records the rows name:
+
+````markdown
+```cobol-sample
+HEADING-1
+DETAIL-LINE: CUST-NAME = ACME SUPPLY CO, CUST-BAL = -1234.5
+DETAIL-LINE: CUST-NAME = ZENITH LTD,     CUST-BAL = 98.76
+TOTAL-LINE:  TOT-BAL = -1135.74
+```
+````
+
+- Fields a row doesn't name use their `VALUE`, otherwise the largest generated value.
+- Values are plain text up to the next comma. Use `"…"` for commas or leading and trailing spaces. Numbers move into the field the way COBOL `MOVE` does (decimal point alignment, truncation).
+- Fields inside `OCCURS` are written `NAME(n)`.
+- Only the first sample block counts.
+
+### Choosing records
+
+Without a sample block, the panel shows records that look like print lines: they have a numeric-edited picture or a `FILLER` with a `VALUE`, and only `DISPLAY` items. The footer says how many records were skipped. To choose records yourself, write ` ```cobol preview=HEADING-1,DETAIL-LINE `. Named records always show, and their non-`DISPLAY` fields print as `#`. A sample block overrides the list.
+
+### Warnings
+
+The preview follows IBM Enterprise COBOL for z/OS rules. When it can't be sure, it warns instead of printing something the compiler wouldn't. Warnings are listed under the lines: **Sample line N** for the sample block, **Line N** for the COBOL block. They cover:
+
+- `COPY` not expanded, `EXEC` without `END-EXEC`, fields with no enclosing `01`;
+- `OCCURS DEPENDING ON` (the maximum is used), `REDEFINES` larger than the original, `SYNC` on binary items (ignored), `P` scaling on `COMP` sizes, more than 18 binary digits;
+- sample values that are too long, lose digits or lose their sign;
+- `HIGH-VALUES` and `LOW-VALUES`, shown as `·`, and fields that aren't `DISPLAY`, shown as `#`.
+
+### Limits
+
+It is a layout preview, not a compiler or an interpreter. Nothing in the PROCEDURE DIVISION runs, and the preview doesn't check your program.
+
+- `COPY` members aren't resolved. Only the block itself is read.
+- Not supported: `DECIMAL-POINT IS COMMA`, `CURRENCY SIGN` other than `$`, Report Writer, national and DBCS pictures, floating-point.
+- Only unindented fences at the start of a line get a panel. Callouts, blockquotes and lists don't, though the block is still highlighted.
+- Blocks over 5,000 lines show "too large to preview".
+- Wide records scroll sideways inside the panel.
+- In Live Preview and Source mode the panel updates as you type. In Reading view it updates after you save the note, when only the sample block changed.
 
 ## Privacy and security
 
@@ -112,6 +191,7 @@ npm install
 npm run dev     # watch build: rewrites main.js on save
 npm run build   # type-check + production build
 npm run lint
+npm test        # Vitest unit tests for the layout preview engine
 ```
 
 How it works:
@@ -120,6 +200,7 @@ How it works:
   - Reading view: a post-processor re-renders the block as spans (`src/render-block.ts`) and keeps it that way when Obsidian's own Prism pass redraws it.
   - Editor: a CodeMirror view plugin (`src/guides/editor.ts`) adds the same classes as decorations.
 - COBOL tokens come from the classic CodeMirror COBOL mode (`@codemirror/legacy-modes`, MIT), the same one Obsidian's editor uses, run one line at a time. JCL has its own highlighter (`src/jcl/highlighter.ts`).
+- The layout preview engine (`src/preview/`) is plain TypeScript with no Obsidian or CodeMirror imports, so it is unit tested. Thin adapters draw its panel in Reading view and in the editor.
 - Guides are 1px background images at `Nch` (`styles.css`).
 
 ## License
