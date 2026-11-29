@@ -62,9 +62,17 @@ function expand(pic: string): string[] | { error: string } {
 			if (sym.length > 1) return { error: `${sym} cannot have a repeat count` };
 			i = close + 1;
 		}
+		if (out.length + count > MAX_REPEAT) return { error: 'PICTURE is longer than 32,767 positions' };
 		for (let n = 0; n < count; n++) out.push(sym);
 	}
 	return out;
+}
+
+/** Upper bound of the positions a PICTURE expands to, without expanding it. */
+export function pictureSize(pic: string): number {
+	let size = pic.length;
+	for (const m of pic.matchAll(/\((\d{1,9})\)/g)) size += Number(m[1]);
+	return size;
 }
 
 export function parsePicture(pic: string): Picture | { error: string } {

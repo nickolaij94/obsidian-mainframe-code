@@ -71,14 +71,21 @@ function emit(item: DataItem, offset: number, indices: number[], out: Field[]): 
  */
 export const MAX_RECORD = 32760;
 
-/** Fields `emit` would produce for the item, all occurrences included. */
-function fieldCount(item: DataItem): number {
+/**
+ * Steps `emit` takes for the item: one per occurrence of every item,
+ * groups included (a group of only REDEFINES still loops). May be
+ * Infinity or NaN for absurd OCCURS counts.
+ */
+export function layoutWork(item: DataItem): number {
 	const count = item.occurs ?? 1;
 	if (isLeaf(item) || item.value !== undefined) return count;
 	let total = 0;
-	for (const child of layoutChildren(item)) total += fieldCount(child);
-	return count * total;
+	for (const child of layoutChildren(item)) total += layoutWork(child);
+	return count * (1 + total);
 }
+
+/** Most `emit` steps for one record: its fields plus the groups around them. */
+const MAX_WORK = 2 * MAX_RECORD;
 
 const thousands = (n: number) => n.toLocaleString('en-US');
 
@@ -88,11 +95,15 @@ export function layoutRecord(record: DataItem): RecordLayout {
 	const warnings: Warning[] = [];
 	const top = { ...record, occurs: undefined };
 	const length = itemLength(record);
-	const tooLong = length > MAX_RECORD;
-	if (tooLong || fieldCount(top) > MAX_RECORD) {
-		const message = tooLong
-			? `${record.name}: ${thousands(length)} bytes is more than a record can hold (${thousands(MAX_RECORD)}); not shown`
-			: `${record.name}: more than ${thousands(MAX_RECORD)} fields; not shown`;
+	// Written as !(x <= max) so that NaN and Infinity are refused too.
+	const tooLong = !(length <= MAX_RECORD);
+	if (tooLong || !(layoutWork(top) <= MAX_WORK)) {
+		const limit = thousands(MAX_RECORD);
+		const message = !tooLong
+			? `${record.name}: too many fields to lay out (limit ${limit}); not shown`
+			: Number.isFinite(length)
+				? `${record.name}: ${thousands(length)} bytes is more than a record can hold (${limit}); not shown`
+				: `${record.name}: larger than a record can hold (${limit} bytes); not shown`;
 		return { name: record.name, length, fields, item: record, warnings: [{ message, line: record.line }], tooLarge: true };
 	}
 	emit(top, 0, [], fields);

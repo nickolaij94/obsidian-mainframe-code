@@ -86,7 +86,7 @@ describe('oversized records (a hostile block must not hang the app)', () => {
 		const m = run('01 R. 05 G OCCURS 99999999.', ['R']);
 		expect(Date.now() - start).toBeLessThan(1000);
 		expect(m.sections).toEqual([]);
-		expect(m.warnings.some((w) => w.includes('more than 32,760 fields; not shown'))).toBe(true);
+		expect(m.warnings.some((w) => w.includes('too many fields to lay out (limit 32,760); not shown'))).toBe(true);
 	});
 
 	it('does not lay out a huge record just to decide whether it is a print line', () => {
@@ -105,5 +105,65 @@ describe('oversized records (a hostile block must not hang the app)', () => {
 	it('still shows a record at the limit', () => {
 		const m = run('01 R. 05 A PIC X(32760) VALUE "Z".', ['R']);
 		expect(m.sections[0]?.length).toBe(32760);
+	});
+});
+
+describe('review fixes (security: work limits)', () => {
+	const run = (code: string, names?: string[], sample?: string) =>
+		buildPreview({ code, format: 'free', names, sample, extraSample: false });
+	const fast = (f: () => unknown) => {
+		const start = Date.now();
+		f();
+		expect(Date.now() - start).toBeLessThan(1500);
+	};
+
+	it('refuses an OCCURS group whose children are all REDEFINES', () => {
+		fast(() => {
+			const m = run('01 R. 05 Z PIC X. 05 G OCCURS 100000. 10 H OCCURS 100000. 15 I REDEFINES Z PIC X.', ['R']);
+			expect(m.warnings.some((w) => w.includes('too many fields to lay out'))).toBe(true);
+		});
+	});
+
+	it('refuses an OCCURS count too large to be a number', () => {
+		fast(() => {
+			const m = run(`01 R. 05 Z PIC X. 05 G OCCURS ${'9'.repeat(400)}. 10 H REDEFINES Z PIC X.`, ['R']);
+			expect(m.sections).toEqual([]);
+			expect(m.warnings.some((w) => w.includes('not shown'))).toBe(true);
+			expect(m.warnings.some((w) => /∞|NaN|Infinity/.test(w))).toBe(false);
+		});
+	});
+
+	it('cuts short a block with many large records', () => {
+		const code = Array.from({ length: 1000 }, (_, i) => `01 R${i}. 05 FILLER PIC X(32758) VALUE 'A'. 05 B PIC Z9.`).join('\n');
+		fast(() => {
+			const m = run(code);
+			expect(m.sections.length).toBeLessThan(10);
+			expect(m.notes).toContain('Preview cut short: this block prints too much to show in full');
+		});
+	});
+
+	it('cuts short a sample block with thousands of rows', () => {
+		fast(() => {
+			const m = run("01 R. 05 FILLER PIC X(133) VALUE 'A'.", undefined, 'R\n'.repeat(5000));
+			const rows = m.sections.reduce((n, s) => n + s.lines.length, 0);
+			expect(rows).toBeLessThan(2000);
+			expect(m.notes).toContain('Preview cut short: this block prints too much to show in full');
+		});
+	});
+
+	it('leaves normal blocks alone', () => {
+		const m = run("01 R. 05 FILLER PIC X(133) VALUE 'A'.", undefined, 'R\n'.repeat(100));
+		expect(m.sections[0]?.lines).toHaveLength(100);
+		expect(m.notes).toEqual([]);
+	});
+});
+
+describe('review fixes (security: many distinct large pictures)', () => {
+	it('stops reading pictures once the block has expanded too many positions', () => {
+		const code = Array.from({ length: 1000 }, (_, i) => `01 R${i}. 05 FILLER PIC X(${32000 - i}) VALUE 'A'. 05 B PIC Z9.`).join('\n');
+		const start = Date.now();
+		const m = buildPreview({ code, format: 'free', extraSample: false });
+		expect(Date.now() - start).toBeLessThan(1500);
+		expect(m.warnings.some((w) => w.includes('PICTUREs in this block are too large in all'))).toBe(true);
 	});
 });

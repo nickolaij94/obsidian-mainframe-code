@@ -150,3 +150,12 @@ describe('floating insertion past the decimal point', () => {
 		expect(num('$$$.$$-', '1.5').text).toBe(' $1.50 ');
 	});
 });
+
+describe('review fixes (security: picture expansion)', () => {
+	it('refuses a PICTURE that expands past 32,767 positions', () => {
+		const start = Date.now();
+		expect(parsePicture('X(32767)'.repeat(200))).toMatchObject({ error: 'PICTURE is longer than 32,767 positions' });
+		expect(Date.now() - start).toBeLessThan(200);
+		expect('error' in parsePicture('X(32767)')).toBe(false);
+	});
+});

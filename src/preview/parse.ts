@@ -1,4 +1,4 @@
-import { parsePicture } from './picture';
+import { parsePicture, pictureSize } from './picture';
 import type { Token } from './tokenize';
 import type { DataItem, Usage, ValueSpec, Warning } from './types';
 
@@ -159,9 +159,48 @@ function isDivision(entry: Token[], name: string): boolean {
 	return upper(entry[0]) === name && upper(entry[1]) === 'DIVISION';
 }
 
+/** PICTURE positions a block may expand in all: about fifteen of the largest records. */
+const PICTURE_BUDGET = 500_000;
+
+type PictureResult = ReturnType<typeof parsePicture>;
+
+interface PictureReader {
+	/** The parsed PICTURE, or undefined once the block's budget is spent. */
+	get(text: string, line: number): PictureResult | undefined;
+}
+
+/**
+ * Parses each distinct PICTURE once and caps the positions a block expands,
+ * so a block of many huge pictures cannot make the preview slow.
+ */
+function pictureReader(warnings: Warning[]): PictureReader {
+	const cache = new Map<string, PictureResult>();
+	let left = PICTURE_BUDGET;
+	let warned = false;
+	return {
+		get(text, line) {
+			const known = cache.get(text);
+			if (known) return known;
+			const size = pictureSize(text);
+			if (size > left) {
+				if (!warned) {
+					warned = true;
+					warnings.push({ message: 'PICTUREs in this block are too large in all; later ones not read', line });
+				}
+				return undefined;
+			}
+			left -= size;
+			const res = parsePicture(text);
+			cache.set(text, res);
+			return res;
+		},
+	};
+}
+
 export function parseDataItems(tokens: Token[]): { records: DataItem[]; warnings: Warning[] } {
 	const records: DataItem[] = [];
 	const warnings: Warning[] = [];
+	const pictures = pictureReader(warnings);
 	const entries = splitEntries(stripListingControl(stripExec(tokens, warnings)));
 
 	const dataAt = entries.findIndex((e) => isDivision(e, 'DATA'));
@@ -255,6 +294,7 @@ export function parseDataItems(tokens: Token[]): { records: DataItem[]; warnings
 			parent?.usage ?? 'display',
 			parent?.signSeparate,
 			warnings,
+			pictures,
 		);
 		if (parent) parent.children.push(item);
 		else {
@@ -280,6 +320,7 @@ function parseEntry(
 	inheritedUsage: Usage,
 	inheritedSign: DataItem['signSeparate'],
 	warnings: Warning[],
+	pictures: PictureReader,
 ): DataItem {
 	let i = 1;
 	let name = 'FILLER';
@@ -331,7 +372,8 @@ function parseEntry(
 				break;
 			}
 			i++;
-			const res = parsePicture(p.text);
+			const res = pictures.get(p.text, p.line);
+			if (!res) continue;
 			if ('error' in res) warn(`invalid PICTURE ${p.text} (${res.error})`, p.line);
 			else item.picture = res;
 		} else if (u === 'USAGE' || u in USAGES) {

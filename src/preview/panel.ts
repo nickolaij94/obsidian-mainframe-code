@@ -8,7 +8,10 @@ export function renderPanel(model: PreviewModel): HTMLElement {
 		panel.createDiv({ cls: 'mfc-pv-ruler', text: section.ruler });
 		for (const line of section.lines) {
 			const row = panel.createDiv({ cls: 'mfc-pv-line' });
-			const body = line.replace(/ +$/, '');
+			// A loop, not / +$/: that regex is quadratic on a long run of spaces.
+			let end = line.length;
+			while (end > 0 && line[end - 1] === ' ') end--;
+			const body = line.slice(0, end);
 			if (body) row.createSpan({ text: body });
 			if (body.length < line.length) row.createSpan({ cls: 'mfc-pv-pad', text: line.slice(body.length) });
 		}

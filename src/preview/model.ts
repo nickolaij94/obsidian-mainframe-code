@@ -29,6 +29,9 @@ export interface PreviewInput {
 
 const MAX_LINES = 5000;
 
+/** Work allowed per block: about six records of the largest size, or 200,000 printed characters. */
+const BLOCK_BUDGET = 200_000;
+
 const formatWarning = (w: Warning): string => (w.line === undefined ? w.message : `Line ${w.line}: ${w.message}`);
 
 /** Sample block warnings carry their own "Line N: " prefix; show them as "Sample line N: ". */
@@ -63,15 +66,36 @@ export function buildPreview(input: PreviewInput): PreviewModel {
 	const parsed = parseDataItems(tokenize(source.lines));
 	parsed.warnings.forEach((w) => add(formatWarning(w)));
 
+	// One budget for the whole block: laying out records and rendering rows
+	// both draw on it, so no block (many records, many sample rows) can make
+	// the panel slow. Each draw is at most one record's worth.
+	let budget = BLOCK_BUDGET;
+	let cutShort = false;
+	const spend = (cost: number): boolean => {
+		if (budget < cost) {
+			cutShort = true;
+			return false;
+		}
+		budget -= cost;
+		return true;
+	};
+
 	const layouts = new Map<DataItem, RecordLayout>();
 	const layoutOf = (record: DataItem): RecordLayout => {
 		let l = layouts.get(record);
 		if (!l) {
+			if (budget <= 0) {
+				cutShort = true;
+				return { name: record.name, length: 0, fields: [], item: record, warnings: [], tooLarge: true };
+			}
 			l = layoutRecord(record);
+			spend(Math.min(budget, l.fields.length + 1));
 			layouts.set(record, l);
 		}
 		return l;
 	};
+	/** Rendering a row costs its length or its field count, whichever is larger. */
+	const rowCost = (l: RecordLayout) => Math.max(1, l.length, l.fields.length);
 	const byName = (name: string): DataItem | undefined => parsed.records.find((r) => r.name === name);
 	const lineWarnings: Warning[][] = [];
 
@@ -102,6 +126,7 @@ export function buildPreview(input: PreviewInput): PreviewModel {
 			const layout = layoutOf(record);
 			used.add(layout);
 			if (layout.tooLarge) continue;
+			if (!spend(rowCost(layout))) break;
 			const text = render(layout, 0, row.values);
 			if (last && last.record === layout.name) last.lines.push(text);
 			else {
@@ -135,8 +160,8 @@ export function buildPreview(input: PreviewInput): PreviewModel {
 			if (layout.tooLarge) continue;
 			const count = generatedRowCount(layout);
 			const lines: string[] = [];
-			for (let v = 0; v < count; v++) lines.push(render(layout, v));
-			model.sections.push(section(layout, lines));
+			for (let v = 0; v < count && spend(rowCost(layout)); v++) lines.push(render(layout, v));
+			if (lines.length) model.sections.push(section(layout, lines));
 		}
 		if (skipped > 0) {
 			model.notes.push(skipped === 1 ? '1 record skipped: not a print line' : `${skipped} records skipped: not print lines`);
@@ -145,6 +170,7 @@ export function buildPreview(input: PreviewInput): PreviewModel {
 
 	lineWarnings.flat().forEach((w) => add(formatWarning(w)));
 	model.warnings = messages;
+	if (cutShort) model.notes.push('Preview cut short: this block prints too much to show in full');
 	if (!model.sections.length && !model.notes.length) model.notes.push('No print lines found');
 	return model;
 }
