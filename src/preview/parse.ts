@@ -185,10 +185,22 @@ export function parseDataItems(tokens: Token[]): { records: DataItem[]; warnings
 			continue;
 		}
 		if (header) {
-			// A DATA DIVISION section header ends it. Comment entries may hold
-			// any words, so one that reads like such a header ends it too.
-			if (upper(entry[1]) === 'SECTION' && SECTIONS[first]) header = false;
-			else {
+			// DATA DIVISION or one of its section headers ends it. A comment
+			// entry can swallow the period before it (AUTHOR. JOE'S CODE.), so
+			// look anywhere in the entry. One that reads like a header ends it too.
+			const at = entry.findIndex(
+				(t, k) =>
+					(SECTIONS[upper(t)] !== undefined && upper(entry[k + 1]) === 'SECTION') ||
+					(upper(t) === 'DATA' && upper(entry[k + 1]) === 'DIVISION'),
+			);
+			if (at >= 0) {
+				header = false;
+				if (upper(entry[at]) !== 'DATA') {
+					section = SECTIONS[upper(entry[at])]!;
+					stack = [];
+				}
+				continue;
+			} else {
 				// Possibly comment text (DATE-WRITTEN. 01 JAN 2020.), so warn once and say why.
 				if (!warnedHeader && head.kind === 'word' && /^\d{1,2}$/.test(head.text) && !/^(66|88)$/.test(head.text)) {
 					warnedHeader = true;

@@ -375,3 +375,20 @@ WORKING-STORAGE SECTION.
 		]);
 	});
 });
+
+describe('header divisions: a quote in a comment entry', () => {
+	it("still finds the section after AUTHOR. JOE'S CODE.", () => {
+		for (const src of [
+			`IDENTIFICATION DIVISION.\nPROGRAM-ID. P.\nAUTHOR. JOE'S CODE.\nWORKING-STORAGE SECTION.\n01 R PIC X.`,
+			`IDENTIFICATION DIVISION.\nAUTHOR. JOE'S CODE.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 R PIC X.`,
+		]) {
+			const { records, warnings } = parse(src);
+			expect(warnings).toEqual([]);
+			expect(names(records)).toEqual(['R']);
+		}
+		const fixed = ['       ID DIVISION.', "       AUTHOR. JOE'S CODE.", '       LINKAGE SECTION.', '       01  L  PIC X.'];
+		const f = parseDataItems(tokenize(extractSource(fixed.join('\n'), 'fixed').lines));
+		expect(f.warnings).toEqual([]);
+		expect(names(f.records)).toEqual(['L']);
+	});
+});
