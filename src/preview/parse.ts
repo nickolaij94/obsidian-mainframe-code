@@ -169,7 +169,15 @@ export function parseDataItems(tokens: Token[]): { records: DataItem[]; warnings
 			stack = [];
 		}
 
-		const item = parseEntry(entry, head.line, level, section, parent?.usage ?? 'display', warnings);
+		const item = parseEntry(
+			entry,
+			head.line,
+			level,
+			section,
+			parent?.usage ?? 'display',
+			parent?.signSeparate,
+			warnings,
+		);
 		if (parent) parent.children.push(item);
 		else {
 			records.push(item);
@@ -192,6 +200,7 @@ function parseEntry(
 	level: number,
 	section: Section,
 	inheritedUsage: Usage,
+	inheritedSign: DataItem['signSeparate'],
 	warnings: Warning[],
 ): DataItem {
 	let i = 1;
@@ -220,6 +229,7 @@ function parseEntry(
 	};
 
 	let sync = false;
+	let ownSign = false;
 	while (i < entry.length) {
 		const tok = entry[i];
 		i++;
@@ -329,6 +339,7 @@ function parseEntry(
 				break;
 			}
 			i++;
+			ownSign = true;
 			if (upper(entry[i]) === 'SEPARATE') {
 				i++;
 				item.signSeparate = side === 'LEADING' ? 'leading' : 'trailing';
@@ -337,6 +348,11 @@ function parseEntry(
 			warn(`unsupported clause ${tok.text}`, tok.line);
 			break;
 		}
+	}
+	// SIGN SEPARATE on a group applies to the signed numeric items under it.
+	if (!ownSign && inheritedSign) {
+		const pic = item.picture;
+		if (!pic || (pic.category === 'numeric' && pic.signed)) item.signSeparate = inheritedSign;
 	}
 	if (sync && item.usage !== 'display') warn('SYNC ignored (no slack bytes added)', line);
 	return item;

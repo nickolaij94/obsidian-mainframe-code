@@ -86,4 +86,5 @@ export interface RecordLayout {
 	length: number;
 	fields: Field[];
 	item: DataItem;
+	warnings: Warning[];
 }

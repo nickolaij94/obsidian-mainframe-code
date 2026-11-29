@@ -1,4 +1,4 @@
-import type { DataItem, Field, RecordLayout } from './types';
+import type { DataItem, Field, RecordLayout, Warning } from './types';
 
 /** Storage length in bytes of an elementary item, from its picture and usage. */
 export function usageLength(item: DataItem): number {
@@ -67,6 +67,47 @@ function emit(item: DataItem, offset: number, indices: number[], out: Field[]): 
 /** Lay out a 01/77 record: offsets, lengths and one field per elementary item. */
 export function layoutRecord(record: DataItem): RecordLayout {
 	const fields: Field[] = [];
+	const warnings: Warning[] = [];
 	emit({ ...record, occurs: undefined }, 0, [], fields);
-	return { name: record.name, length: itemLength(record), fields, item: record };
+	check(record, warnings);
+	return { name: record.name, length: itemLength(record), fields, item: record, warnings };
+}
+
+const span = (item: DataItem): number => itemLength(item) * (item.occurs ?? 1);
+
+/** Collect warnings for the items that are laid out. */
+function check(item: DataItem, out: Warning[]): void {
+	if (isLeaf(item)) {
+		const pic = item.picture;
+		const usage = item.usage.toUpperCase();
+		if (item.usage !== 'display' && pic && pic.scale > 0) {
+			out.push({
+				message: `${item.name}: size of USAGE ${usage} with P scaling may differ`,
+				line: item.line,
+			});
+		}
+		if ((item.usage === 'comp' || item.usage === 'comp-5') && pic && pic.intDigits + pic.fracDigits > 18) {
+			out.push({
+				message: `${item.name}: more than 18 digits in USAGE ${usage}; size shown as 8 bytes`,
+				line: item.line,
+			});
+		}
+		return;
+	}
+	if (item.value) return;
+	const seen: DataItem[] = [];
+	for (const child of item.children) {
+		if (child.redefines) {
+			const target = seen.find((s) => s.name === child.redefines);
+			if (target && span(child) > span(target)) {
+				out.push({
+					message: `${child.name}: REDEFINES is larger than ${target.name} (${span(child)} > ${span(target)} bytes)`,
+					line: child.line,
+				});
+			}
+			continue;
+		}
+		seen.push(child);
+		check(child, out);
+	}
 }
