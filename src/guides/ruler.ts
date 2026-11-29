@@ -1,5 +1,5 @@
-import { syntaxTree } from '@codemirror/language';
-import { type EditorState, type Range, StateField } from '@codemirror/state';
+import { syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
+import { type EditorState, type Range, StateField, type Transaction } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import { isFixedFormat, langFromFence, rulerOn, type MainframeLang } from '../languages';
 import { parseFence } from '../preview/blocks';
@@ -48,10 +48,29 @@ class RulerWidget extends WidgetType {
 
 const rulerDeco = Decoration.widget({ widget: new RulerWidget(), block: true, side: -1 });
 
-function buildRulers(state: EditorState): DecorationSet {
+
+interface RulerState {
+	decorations: DecorationSet;
+	/** The syntax tree covered the whole document when this was built. */
+	complete: boolean;
+}
+
+const FENCE_MARKER = /```|~~~/;
+
+function build(state: EditorState): RulerState {
+	const complete = syntaxTreeAvailable(state, state.doc.length);
 	const settingOn = rulerOn();
-	// Cheap guard: nothing to do when the setting is off and no fence says `ruler`.
-	if (!settingOn && !/ruler/i.test(state.doc.toString())) return Decoration.none;
+	if (!settingOn) {
+		// Cheap guard: nothing to do unless some fence line says `ruler`.
+		let found = false;
+		for (const line of state.doc.iterLines()) {
+			if (FENCE_MARKER.test(line) && /ruler/i.test(line)) {
+				found = true;
+				break;
+			}
+		}
+		if (!found) return { decorations: Decoration.none, complete };
+	}
 
 	const fenceLines: number[] = [];
 	const endLines = new Set<number>();
@@ -76,14 +95,48 @@ function buildRulers(state: EditorState): DecorationSet {
 		if (!lang || endLines.has(n + 1) || !rulerWanted(lang, fence, settingOn)) continue;
 		ranges.push(rulerDeco.range(state.doc.line(n + 1).from));
 	}
-	return Decoration.set(ranges, true);
+	return { decorations: Decoration.set(ranges, true), complete };
+}
+
+/** Does this change touch a fence line (old or new text) or delete a line holding a ruler? */
+function needsRebuild(tr: Transaction, value: RulerState): boolean {
+	let rebuild = false;
+	tr.changes.iterChangedRanges((fromA, toA, fromB, toB) => {
+		if (rebuild) return;
+		const oldDoc = tr.startState.doc;
+		const newDoc = tr.state.doc;
+		for (let n = oldDoc.lineAt(fromA).number; n <= oldDoc.lineAt(toA).number; n++) {
+			if (FENCE_MARKER.test(oldDoc.line(n).text)) rebuild = true;
+		}
+		for (let n = newDoc.lineAt(fromB).number; n <= newDoc.lineAt(toB).number; n++) {
+			if (FENCE_MARKER.test(newDoc.line(n).text)) rebuild = true;
+		}
+		// Lines removed at a ruler's position (a block emptied) need a fresh look.
+		if (!rebuild && toA > fromA) value.decorations.between(fromA, toA, () => { rebuild = true; });
+	});
+	return rebuild;
+}
+
+/**
+ * Rebuild rules, so typing stays cheap: a doc change rebuilds only when it
+ * touches a fence line or removes text at a ruler; otherwise the widgets are
+ * just mapped through the change. A change of syntax tree alone rebuilds only
+ * if the last build ran on a partial tree (long notes parse incrementally).
+ */
+function update(value: RulerState, tr: Transaction): RulerState {
+	if (tr.docChanged) {
+		return needsRebuild(tr, value)
+			? build(tr.state)
+			: { decorations: value.decorations.map(tr.changes), complete: value.complete };
+	}
+	if (!value.complete && syntaxTree(tr.startState) !== syntaxTree(tr.state)) return build(tr.state);
+	return value;
 }
 
 /** A fresh field per call, like the guides plugin, so settings changes re-read the setting. */
 export const createRulerField = () =>
-	StateField.define<DecorationSet>({
-		create: (state) => buildRulers(state),
-		update: (value, tr) =>
-			tr.docChanged || syntaxTree(tr.startState) !== syntaxTree(tr.state) ? buildRulers(tr.state) : value,
-		provide: (f) => EditorView.decorations.from(f),
+	StateField.define<RulerState>({
+		create: build,
+		update,
+		provide: (f) => EditorView.decorations.from(f, (v) => v.decorations),
 	});
