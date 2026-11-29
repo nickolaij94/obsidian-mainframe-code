@@ -1,0 +1,332 @@
+import { parsePicture } from './picture';
+import type { Token } from './tokenize';
+import type { DataItem, Usage, ValueSpec, Warning } from './types';
+
+type Section = DataItem['section'];
+
+const USAGES: Record<string, Usage> = {
+	DISPLAY: 'display',
+	BINARY: 'comp',
+	COMP: 'comp',
+	'COMP-4': 'comp',
+	COMPUTATIONAL: 'comp',
+	'COMPUTATIONAL-4': 'comp',
+	'COMP-1': 'comp-1',
+	'COMPUTATIONAL-1': 'comp-1',
+	'COMP-2': 'comp-2',
+	'COMPUTATIONAL-2': 'comp-2',
+	'COMP-3': 'comp-3',
+	'COMPUTATIONAL-3': 'comp-3',
+	'PACKED-DECIMAL': 'comp-3',
+	'COMP-5': 'comp-5',
+	'COMPUTATIONAL-5': 'comp-5',
+	POINTER: 'pointer',
+	INDEX: 'index',
+};
+
+type Figurative = Extract<ValueSpec, { kind: 'figurative' }>['name'];
+
+const FIGURATIVES: Record<string, Figurative> = {
+	SPACE: 'SPACES',
+	SPACES: 'SPACES',
+	ZERO: 'ZEROS',
+	ZEROS: 'ZEROS',
+	ZEROES: 'ZEROS',
+	'HIGH-VALUE': 'HIGH-VALUES',
+	'HIGH-VALUES': 'HIGH-VALUES',
+	'LOW-VALUE': 'LOW-VALUES',
+	'LOW-VALUES': 'LOW-VALUES',
+	QUOTE: 'QUOTES',
+	QUOTES: 'QUOTES',
+};
+
+/** Words that start a clause, so they cannot be a data name. */
+const CLAUSE_WORDS = new Set([
+	'PIC',
+	'PICTURE',
+	'USAGE',
+	'VALUE',
+	'VALUES',
+	'OCCURS',
+	'REDEFINES',
+	'BLANK',
+	'JUST',
+	'JUSTIFIED',
+	'SIGN',
+	'SYNC',
+	'SYNCHRONIZED',
+	'GLOBAL',
+	'EXTERNAL',
+	...Object.keys(USAGES),
+]);
+
+/** Words skipped wherever they appear inside an entry. */
+const IGNORED = new Set([
+	'IS',
+	'ARE',
+	'TIMES',
+	'CHARACTER',
+	'GLOBAL',
+	'EXTERNAL',
+	'SYNC',
+	'SYNCHRONIZED',
+	'LEFT',
+	'RIGHT',
+]);
+
+const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)$/;
+const STRING_PREFIXES = new Set(['X', 'N', 'NX', 'NC', 'Z', 'B', 'BX', 'G', 'GX']);
+
+const SECTIONS: Record<string, Section> = {
+	'WORKING-STORAGE': 'working-storage',
+	'LOCAL-STORAGE': 'local-storage',
+	LINKAGE: 'linkage',
+	FILE: 'file',
+};
+
+const upper = (t: Token | undefined) => (t && t.kind === 'word' ? t.text.toUpperCase() : '');
+
+/** Removes EXEC ... END-EXEC spans. */
+function stripExec(tokens: Token[]): Token[] {
+	const out: Token[] = [];
+	let inExec = false;
+	for (const t of tokens) {
+		const u = upper(t);
+		if (inExec) {
+			if (u === 'END-EXEC') inExec = false;
+		} else if (u === 'EXEC' || u === 'EXECUTE') {
+			inExec = true;
+		} else {
+			out.push(t);
+		}
+	}
+	return out;
+}
+
+/** Splits into period-terminated entries (period tokens dropped). */
+function splitEntries(tokens: Token[]): Token[][] {
+	const entries: Token[][] = [];
+	let cur: Token[] = [];
+	for (const t of tokens) {
+		if (t.kind === 'period') {
+			if (cur.length) entries.push(cur);
+			cur = [];
+		} else {
+			cur.push(t);
+		}
+	}
+	if (cur.length) entries.push(cur);
+	return entries;
+}
+
+function isDivision(entry: Token[], name: string): boolean {
+	return upper(entry[0]) === name && upper(entry[1]) === 'DIVISION';
+}
+
+export function parseDataItems(tokens: Token[]): { records: DataItem[]; warnings: Warning[] } {
+	const records: DataItem[] = [];
+	const warnings: Warning[] = [];
+	const entries = splitEntries(stripExec(tokens));
+
+	const dataAt = entries.findIndex((e) => isDivision(e, 'DATA'));
+	const start = dataAt < 0 ? 0 : dataAt + 1;
+	// null means a section whose entries are not data items (REPORT, SCREEN, ...).
+	let section: Section | null = 'none';
+	let stack: DataItem[] = [];
+
+	for (const entry of entries.slice(start)) {
+		const head = entry[0];
+		if (!head) continue;
+		if (isDivision(entry, 'PROCEDURE')) break;
+		const first = upper(entry[0]);
+
+		if (entry.length >= 2 && upper(entry[1]) === 'SECTION') {
+			section = SECTIONS[first] ?? null;
+			stack = [];
+			continue;
+		}
+		if (first === 'FD' || first === 'SD') {
+			stack = [];
+			continue;
+		}
+		if (first === 'COPY') {
+			warnings.push({ message: `COPY ${upper(entry[1])} not expanded`, line: head.line });
+			continue;
+		}
+		if (head.kind !== 'word' || !/^\d{1,2}$/.test(head.text)) continue;
+		const level = Number(head.text);
+		if (level === 66 || level === 88 || section === null) continue;
+
+		if (level === 1 || level === 77) stack = [];
+		else while ((stack[stack.length - 1]?.level ?? 0) >= level) stack.pop();
+		const parent = stack[stack.length - 1];
+
+		const item = parseEntry(entry, head.line, level, section, parent?.usage ?? 'display', warnings);
+		if (parent) parent.children.push(item);
+		else records.push(item); // 01, 77, or an orphan lower level in a snippet
+		stack.push(item);
+	}
+
+	return { records, warnings };
+}
+
+function parseEntry(
+	entry: Token[],
+	line: number,
+	level: number,
+	section: Section,
+	inheritedUsage: Usage,
+	warnings: Warning[],
+): DataItem {
+	let i = 1;
+	let name = 'FILLER';
+	const nameTok = entry[i];
+	if (nameTok && nameTok.kind === 'word' && !CLAUSE_WORDS.has(upper(nameTok))) {
+		name = nameTok.text.toUpperCase();
+		i++;
+	}
+
+	const item: DataItem = {
+		level,
+		name,
+		usage: inheritedUsage,
+		blankWhenZero: false,
+		justified: false,
+		children: [],
+		line,
+		section,
+	};
+
+	const warn = (message: string, line: number) =>
+		warnings.push({ message: `${name}: ${message}`, line });
+	const skipWord = (w: string) => {
+		if (upper(entry[i]) === w) i++;
+	};
+
+	while (i < entry.length) {
+		const tok = entry[i];
+		i++;
+		if (!tok) break;
+		const u = upper(tok);
+		if (tok.kind !== 'word') {
+			warn(`unsupported clause ${tok.text}`, tok.line);
+			break;
+		}
+		if (IGNORED.has(u)) continue;
+
+		if (u === 'PIC' || u === 'PICTURE') {
+			skipWord('IS');
+			const p = entry[i];
+			if (!p || p.kind !== 'word') {
+				warn(`unsupported clause ${tok.text}`, tok.line);
+				break;
+			}
+			i++;
+			const res = parsePicture(p.text);
+			if ('error' in res) warn(`invalid PICTURE ${p.text} (${res.error})`, p.line);
+			else item.picture = res;
+		} else if (u === 'USAGE' || u in USAGES) {
+			let w = u;
+			if (u === 'USAGE') {
+				skipWord('IS');
+				w = upper(entry[i]);
+				i++;
+			}
+			const usage = USAGES[w];
+			if (!usage) {
+				warn(`unsupported clause ${entry[i - 1]?.text ?? u}`, tok.line);
+				break;
+			}
+			item.usage = usage;
+		} else if (u === 'VALUE' || u === 'VALUES') {
+			skipWord('IS');
+			skipWord('ARE');
+			const value = parseValue(entry, i);
+			if (!value) {
+				warn('unsupported VALUE', tok.line);
+				break;
+			}
+			item.value = value.spec;
+			i = value.next;
+		} else if (u === 'OCCURS') {
+			const a = entry[i];
+			if (!a || a.kind !== 'word' || !/^\d+$/.test(a.text)) {
+				warn('unsupported clause OCCURS', tok.line);
+				break;
+			}
+			i++;
+			let max = Number(a.text);
+			if (upper(entry[i]) === 'TO') {
+				const b = entry[i + 1];
+				if (!b || b.kind !== 'word' || !/^\d+$/.test(b.text)) {
+					warn('unsupported clause OCCURS', tok.line);
+					break;
+				}
+				max = Number(b.text);
+				i += 2;
+			}
+			item.occurs = max;
+			skipWord('TIMES');
+			if (upper(entry[i]) === 'DEPENDING') {
+				i++;
+				skipWord('ON');
+				i++; // the controlling data name
+				warn(`OCCURS DEPENDING ON uses the maximum (${max})`, tok.line);
+			}
+		} else if (u === 'REDEFINES') {
+			const r = entry[i];
+			if (!r || r.kind !== 'word') {
+				warn('unsupported clause REDEFINES', tok.line);
+				break;
+			}
+			item.redefines = r.text.toUpperCase();
+			i++;
+		} else if (u === 'BLANK') {
+			skipWord('WHEN');
+			if (FIGURATIVES[upper(entry[i])] !== 'ZEROS') {
+				warn('unsupported clause BLANK', tok.line);
+				break;
+			}
+			i++;
+			item.blankWhenZero = true;
+		} else if (u === 'JUST' || u === 'JUSTIFIED') {
+			item.justified = true;
+		} else if (u === 'SIGN') {
+			skipWord('IS');
+			const side = upper(entry[i]);
+			if (side !== 'LEADING' && side !== 'TRAILING') {
+				warn('unsupported clause SIGN', tok.line);
+				break;
+			}
+			i++;
+			if (upper(entry[i]) === 'SEPARATE') {
+				i++;
+				item.signSeparate = side === 'LEADING' ? 'leading' : 'trailing';
+			}
+		} else {
+			warn(`unsupported clause ${tok.text}`, tok.line);
+			break;
+		}
+	}
+	return item;
+}
+
+function parseValue(entry: Token[], i: number): { spec: ValueSpec; next: number } | null {
+	const t = entry[i];
+	if (!t) return null;
+	if (t.kind === 'literal') return { spec: { kind: 'literal', text: t.text }, next: i + 1 };
+	if (t.kind !== 'word') return null;
+	const u = t.text.toUpperCase();
+	if (u === 'ALL') {
+		const a = entry[i + 1];
+		if (!a) return null;
+		if (a.kind === 'literal') return { spec: { kind: 'all', text: a.text }, next: i + 2 };
+		const fig = FIGURATIVES[upper(a)];
+		return fig ? { spec: { kind: 'figurative', name: fig }, next: i + 2 } : null;
+	}
+	const fig = FIGURATIVES[u];
+	if (fig) return { spec: { kind: 'figurative', name: fig }, next: i + 1 };
+	if (STRING_PREFIXES.has(u) && entry[i + 1]?.kind === 'literal') return null;
+	if (NUMBER.test(t.text)) return { spec: { kind: 'number', text: t.text }, next: i + 1 };
+	return null;
+}

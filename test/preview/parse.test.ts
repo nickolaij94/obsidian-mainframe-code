@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { parseDataItems } from '../../src/preview/parse';
+import { extractSource } from '../../src/preview/source';
+import { tokenize } from '../../src/preview/tokenize';
+
+const parse = (src: string) => parseDataItems(tokenize(extractSource(src, 'free').lines));
+const names = (items: { name: string }[]) => items.map((i) => i.name);
+
+describe('parseDataItems', () => {
+	it('parses a report detail line', () => {
+		const { records, warnings } = parse(`01 DETAIL-LINE.
+  05 FILLER PIC X VALUE SPACE.
+  05 CUST-NAME PIC X(20).
+  05 FILLER PIC X(2) VALUE SPACES.
+  05 CUST-BAL PIC $$,$$$,$$9.99-.`);
+		expect(warnings).toEqual([]);
+		expect(records).toHaveLength(1);
+		expect(records[0].name).toBe('DETAIL-LINE');
+		expect(names(records[0].children)).toEqual(['FILLER', 'CUST-NAME', 'FILLER', 'CUST-BAL']);
+		expect(records[0].children[0].value).toEqual({ kind: 'figurative', name: 'SPACES' });
+		expect(records[0].children[3].picture?.source).toBe('$$,$$$,$$9.99-');
+	});
+
+	it('nests by level', () => {
+		const { records } = parse('01 R. 05 A. 10 A1 PIC X. 05 B PIC X.');
+		expect(names(records[0].children)).toEqual(['A', 'B']);
+		expect(names(records[0].children[0].children)).toEqual(['A1']);
+	});
+
+	it('is case-insensitive', () => {
+		const { records, warnings } = parse('01 r. 05 cust-name pic x(20) value spaces.');
+		expect(warnings).toEqual([]);
+		expect(records[0].name).toBe('R');
+		expect(records[0].children[0].name).toBe('CUST-NAME');
+		expect(records[0].children[0].picture?.length).toBe(20);
+		expect(records[0].children[0].value).toEqual({ kind: 'figurative', name: 'SPACES' });
+	});
+
+	const one = (clauses: string) => parse(`01 R. 05 A ${clauses}.`).records[0].children[0];
+
+	it('parses clauses', () => {
+		expect(one('PICTURE IS X(3)').picture?.length).toBe(3);
+		expect(one('PIC 9(3) USAGE IS COMP-3').usage).toBe('comp-3');
+		expect(one('PIC 9(3) PACKED-DECIMAL').usage).toBe('comp-3');
+		expect(one('PIC 9(3) BINARY').usage).toBe('comp');
+		expect(one('PIC 9(3) COMPUTATIONAL-4').usage).toBe('comp');
+		expect(one('PIC X VALUE IS \'A\'').value).toEqual({ kind: 'literal', text: 'A' });
+		expect(one('PIC X VALUES ARE \'A\'').value).toEqual({ kind: 'literal', text: 'A' });
+		expect(one("PIC X(3) VALUE ALL '*'").value).toEqual({ kind: 'all', text: '*' });
+		expect(one('PIC S99V9 VALUE -12.5').value).toEqual({ kind: 'number', text: '-12.5' });
+		expect(one('PIC 9 VALUE ZEROES').value).toEqual({ kind: 'figurative', name: 'ZEROS' });
+		expect(one('PIC 9 BLANK WHEN ZERO').blankWhenZero).toBe(true);
+		expect(one('PIC 9 BLANK ZERO').blankWhenZero).toBe(true);
+		expect(one('PIC X JUST RIGHT').justified).toBe(true);
+		expect(one('PIC S9 SIGN IS TRAILING SEPARATE CHARACTER').signSeparate).toBe('trailing');
+		expect(one('PIC S9 SIGN LEADING').signSeparate).toBeUndefined();
+		expect(one('PIC X OCCURS 3 TIMES').occurs).toBe(3);
+		expect(one('PIC X REDEFINES B').redefines).toBe('B');
+		expect(one('PIC X SYNC GLOBAL').picture?.length).toBe(1);
+	});
+
+	it('names an item without a name FILLER and keeps elementary records', () => {
+		const { records } = parse('01 R. 05 PIC X(3).');
+		expect(records[0].children[0].name).toBe('FILLER');
+		const rec = parse('01 ONE PIC X(5).').records[0];
+		expect(rec.picture?.length).toBe(5);
+		expect(rec.children).toEqual([]);
+	});
+
+	it('inherits usage from the nearest group', () => {
+		const { records } = parse('01 R USAGE COMP-3. 05 G. 10 A PIC 9. 10 B PIC 9 USAGE DISPLAY. 05 C PIC 9.');
+		const r = records[0];
+		expect(r.children[0].children[0].usage).toBe('comp-3');
+		expect(r.children[0].children[1].usage).toBe('display');
+		expect(r.children[1].usage).toBe('comp-3');
+	});
+
+	it('handles OCCURS TO and DEPENDING ON', () => {
+		const { records, warnings } = parse('01 R. 05 T PIC X OCCURS 1 TO 5 TIMES DEPENDING ON N.');
+		expect(records[0].children[0].occurs).toBe(5);
+		expect(warnings.map((w) => w.message)).toEqual(['T: OCCURS DEPENDING ON uses the maximum (5)']);
+	});
+
+	it('skips 66 and 88 entries silently', () => {
+		const { records, warnings } = parse("01 R. 05 A PIC X. 88 VALID VALUE 'Y'. 66 X RENAMES A.");
+		expect(warnings).toEqual([]);
+		expect(names(records)).toEqual(['R']);
+		expect(names(records[0].children)).toEqual(['A']);
+	});
+
+	it('warns on COPY', () => {
+		const { records, warnings } = parse('COPY RPTLINES.\n01 R PIC X.');
+		expect(warnings.map((w) => w.message)).toEqual(['COPY RPTLINES not expanded']);
+		expect(names(records)).toEqual(['R']);
+	});
+
+	it('warns on unsupported clauses and stops the entry', () => {
+		const { records, warnings } = parse('01 R. 05 X PIC X(3) FOO VALUE ' + "'A'" + '.');
+		expect(warnings).toHaveLength(1);
+		expect(warnings[0].message).toContain('unsupported clause FOO');
+		expect(records[0].children[0].value).toBeUndefined();
+	});
+
+	it('warns on hex VALUE literals', () => {
+		const { warnings } = parse("01 R PIC X VALUE X'C1'.");
+		expect(warnings.map((w) => w.message)).toEqual(['R: unsupported VALUE']);
+	});
+
+	it('warns on an invalid picture and keeps the item', () => {
+		const { records, warnings } = parse('01 R. 05 A PIC Q(3). 05 B PIC X.');
+		expect(warnings).toHaveLength(1);
+		expect(warnings[0].message).toMatch(/^A: invalid PICTURE Q\(3\) \(.+\)$/);
+		expect(names(records[0].children)).toEqual(['A', 'B']);
+		expect(records[0].children[0].picture).toBeUndefined();
+	});
+
+	it('skips EXEC blocks', () => {
+		const { records, warnings } = parse('EXEC SQL INCLUDE X END-EXEC.\n01 R PIC X.');
+		expect(warnings).toEqual([]);
+		expect(names(records)).toEqual(['R']);
+	});
+
+	it('tracks sections and stops at the procedure division', () => {
+		const { records } = parse(
+			`DATA DIVISION. FILE SECTION. FD PRTFILE RECORDING MODE F. 01 PRT-REC PIC X(133).
+WORKING-STORAGE SECTION. 01 H1. 05 FILLER PIC X(5) VALUE 'TITLE'.
+LINKAGE SECTION. 01 LK PIC X.
+PROCEDURE DIVISION. MOVE 1 TO X.`,
+		);
+		expect(records.map((r) => [r.name, r.section])).toEqual([
+			['PRT-REC', 'file'],
+			['H1', 'working-storage'],
+			['LK', 'linkage'],
+		]);
+	});
+
+	it('uses section none without a DATA DIVISION header', () => {
+		expect(parse('01 R PIC X.').records[0].section).toBe('none');
+	});
+});
