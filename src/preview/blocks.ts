@@ -65,6 +65,11 @@ export interface CobolFence {
 	code: string;
 	preview: boolean;
 	quoted: boolean;
+	/**
+	 * Set by findQuotedFence when other quotes would show the same panel and
+	 * it could not tell which one this is: the panel must not follow either.
+	 */
+	twins?: boolean;
 }
 
 const QUOTE_LEVEL = /^ {0,3}> ?/;
@@ -213,15 +218,21 @@ export function findQuotedFence(
 		const b = f.info.preview ? blocks.find((x) => x.fenceLine === f.fenceLine) : undefined;
 		return b ? JSON.stringify([b.lang, b.names, b.code, b.sample?.text, b.extraSample]) : '';
 	};
-	const pick = (list: typeof candidates) =>
-		list.length > 0 && list.every((c) => panelOf(c.fence) === panelOf(list[0]!.fence))
-			? toCobolFence(list[0]!.fence)
-			: undefined;
+	const pick = (list: typeof candidates): CobolFence | undefined => {
+		if (list.length === 0 || list.some((c) => panelOf(c.fence) !== panelOf(list[0]!.fence))) return undefined;
+		const fence = toCobolFence(list[0]!.fence);
+		if (list.length > 1) fence.twins = true;
+		return fence;
+	};
+	// A title that fits nothing for certain (none shown, none in the source,
+	// or markup that renders differently) fits everything; the tie then
+	// stays unresolved unless every quote left shows the same panel.
 	const headerFits = (start: number) => {
 		const header = calloutHeader(lines[start]!);
 		if (rendered.calloutType === null) return header === null;
 		if (!header || header.type !== rendered.calloutType.toLowerCase()) return false;
-		return !header.title || rendered.title === null || header.title === rendered.title.trim();
+		if (!header.title || rendered.title === null || /[^\p{L}\p{N} .,:;'"?()-]/u.test(header.title)) return true;
+		return header.title === rendered.title.trim();
 	};
 	return pick(candidates) ?? pick(candidates.filter((c) => headerFits(c.start)));
 }

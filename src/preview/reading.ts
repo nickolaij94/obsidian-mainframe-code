@@ -100,7 +100,13 @@ function renderedQuote(box: Element, pre: HTMLElement): RenderedQuote {
 
 /** Hook for COBOL blocks in Reading view: adds a layout panel under ` ```cobol preview ` blocks. */
 export function createReadingPreview(plugin: Plugin): PreviewHook {
-	const attach = (ctx: MarkdownPostProcessorContext, pre: HTMLElement, blocks: PreviewBlock[], block: PreviewBlock) => {
+	const attach = (
+		ctx: MarkdownPostProcessorContext,
+		pre: HTMLElement,
+		blocks: PreviewBlock[],
+		block: PreviewBlock,
+		live = true,
+	) => {
 		const occurrence = blocks.filter((b) => b.fenceLine < block.fenceLine && sameCode(b, block)).length;
 		const model = modelFor(block);
 		const panel = renderPanel(model);
@@ -112,6 +118,9 @@ export function createReadingPreview(plugin: Plugin): PreviewHook {
 			next.remove();
 		}
 		pre.insertAdjacentElement('afterend', panel);
+		// A twin cannot tell which block it follows; Live Preview re-renders
+		// the callout, panel included, when its own text changes.
+		if (!live) return;
 		const child = new PreviewPanelChild(plugin, panel, ctx.sourcePath, block, occurrence, JSON.stringify(model));
 		children.set(panel, child);
 		ctx.addChild(child);
@@ -129,7 +138,7 @@ export function createReadingPreview(plugin: Plugin): PreviewHook {
 		if (!fence?.preview) return;
 		const blocks = findPreviewBlocks(lines, langFromName);
 		const block = blocks.find((b) => b.fenceLine === fence.fenceLine);
-		if (block) attach(ctx, pre, blocks, block);
+		if (block) attach(ctx, pre, blocks, block, !fence.twins);
 	};
 
 	return (ctx, pre, section) => {

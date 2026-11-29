@@ -221,7 +221,27 @@ describe('findQuotedFence (no section info: match the whole rendered quote)', ()
 
 	it('picks either of two callouts that would show the same panel', () => {
 		const twins = ['> [!note]', '> ```cobol preview', '> 01 R PIC X.', '> ```', '', '> [!note]', '> ```cobol preview', '> 01 R PIC X.', '> ```'];
-		expect(findQuotedFence(twins, langOf, quote('note', 'Note', ['01 R PIC X.']))).toMatchObject({ preview: true });
+		expect(findQuotedFence(twins, langOf, quote('note', 'Note', ['01 R PIC X.']))).toMatchObject({
+			preview: true,
+			twins: true,
+		});
+		expect(findQuotedFence(note, langOf, quote('note', 'Callout', ['01 CALL-REC PIC X.']))?.twins).toBeUndefined();
+	});
+
+	it('does not trust a title with markup, which renders differently', () => {
+		const marked = [
+			'> [!note] Layout',
+			'> ```cobol preview',
+			'> 01 R PIC X.',
+			'> ```',
+			'',
+			'> [!note] **Layout**',
+			'> ```cobol',
+			'> 01 R PIC X.',
+			'> ```',
+		];
+		// B renders its title as "Layout" too: it must not take A's panel.
+		expect(findQuotedFence(marked, langOf, quote('note', 'Layout', ['01 R PIC X.']))).toBeUndefined();
 	});
 
 	it('only returns COBOL blocks, at the rendered position', () => {
