@@ -140,7 +140,7 @@ export function renderLine(
 		const label = `${rec}: ${f.path} value ${value}`;
 		if (f.length === 0 || item.usage !== 'display') return undefined;
 		if (!pic) {
-			if (value.length > f.length) warn(`${label} is too long for PIC X(${f.length})`, item.line);
+			if (value.length > f.length) warn(`${label} is too long for group ${f.name} (${f.length} bytes)`, item.line);
 			return fit(value, f.length);
 		}
 		if (isNumeric(pic)) {
@@ -148,6 +148,9 @@ export function renderLine(
 			if (!dec) {
 				warn(`${label} is not a number`, item.line);
 				return undefined;
+			}
+			if (dec.negative && !pic.signed && /[1-9]/.test(dec.int + dec.frac)) {
+				warn(`${label} is negative, sign dropped (PIC ${pic.source})`, item.line);
 			}
 			const r = formatNumber(pic, dec, { blankWhenZero: item.blankWhenZero, signSeparate: item.signSeparate });
 			if (r.truncated) warn(`${label} loses digits (PIC ${pic.source})`, item.line);
@@ -186,10 +189,27 @@ function parsePairs(text: string): Map<string, string> | null {
 	for (;;) {
 		skipSpace();
 		if (i >= text.length) return values;
-		const eq = text.indexOf('=', i);
-		const comma = text.indexOf(',', i);
-		if (eq < 0 || (comma >= 0 && comma < eq)) return null;
-		const key = text.slice(i, eq).trim().toUpperCase();
+		// Commas inside (...) belong to a subscript, not to the pair list.
+		let eq = -1;
+		let depth = 0;
+		for (let j = i; j < text.length; j++) {
+			const c = text[j]!;
+			if (c === '(') depth++;
+			else if (c === ')') depth = Math.max(0, depth - 1);
+			else if (depth === 0 && c === ',') break;
+			else if (depth === 0 && c === '=') {
+				eq = j;
+				break;
+			}
+		}
+		if (eq < 0) return null;
+		const key = text
+			.slice(i, eq)
+			.trim()
+			.toUpperCase()
+			.replace(/\s*\(\s*/g, '(')
+			.replace(/\s*\)/g, ')')
+			.replace(/\s*,\s*/g, ',');
 		if (!key || /\s/.test(key)) return null;
 		i = eq + 1;
 		skipSpace();

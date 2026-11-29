@@ -106,6 +106,47 @@ describe('user values', () => {
 	});
 });
 
+describe('sample value edge cases', () => {
+	it('fills OCCURS fields from parsed sample rows', () => {
+		const l = layout(`01 R.
+  05 G OCCURS 2.
+    10 T OCCURS 3 PIC 9.
+  05 N PIC X OCCURS 2.`);
+		const { rows, warnings } = parseSampleBlock('R: t (1, 2) = 5, T( 2,3 ) = 7, N(2) = Z, N (1)=Y');
+		expect(warnings).toEqual([]);
+		expect([...rows[0]!.values.keys()]).toEqual(['T(1,2)', 'T(2,3)', 'N(2)', 'N(1)']);
+		const r = renderLine(l, 0, rows[0]!.values);
+		expect(r.warnings).toEqual([]);
+		expect(r.text).toBe('959997YZ');
+	});
+
+	it('warns when a negative value loses its sign', () => {
+		const l = layout(`01 R.
+  05 U PIC 9(3).
+  05 S PIC S9(3).`);
+		const r = renderLine(l, 0, new Map([['U', '-12'], ['S', '-12']]));
+		expect(r.text).toBe('012' + '01K');
+		expect(r.warnings.map((w) => w.message)).toEqual(['R: U value -12 is negative, sign dropped (PIC 9(3))']);
+		expect(renderLine(l, 0, new Map([['U', '-0']])).warnings).toEqual([]);
+	});
+
+	it('names the group when a value is too long for a group VALUE field', () => {
+		const l = layout(`01 R.
+  05 G VALUE 'ABCD'.
+    10 X1 PIC XX.
+    10 X2 PIC XX.`);
+		const r = renderLine(l, 0, new Map([['G', 'ABCDEF']]));
+		expect(r.text).toBe('ABCD');
+		expect(r.warnings.map((w) => w.message)).toEqual(['R: G value ABCDEF is too long for group G (4 bytes)']);
+	});
+
+	it('parses subscripted keys', () => {
+		const r = parseSampleBlock('R: NAME(1) = a, NAME(1,2) = b, NAME ( 1 , 2 ) = c');
+		expect(r.warnings).toEqual([]);
+		expect([...r.rows[0]!.values.keys()]).toEqual(['NAME(1)', 'NAME(1,2)']);
+	});
+});
+
 describe('parseSampleBlock', () => {
 	it('parses rows', () => {
 		const r = parseSampleBlock(
