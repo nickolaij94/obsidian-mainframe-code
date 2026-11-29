@@ -72,10 +72,10 @@ const IGNORED = new Set([
 	'RIGHT',
 ]);
 
-/** Listing-control statements, which may stand anywhere, with or without a period. */
+/** Listing-control statements: each alone on its line, with or without a period. */
 const LISTING_WORDS = new Set(['EJECT', 'SKIP1', 'SKIP2', 'SKIP3', 'TITLE']);
 
-const OCCURS_WORDS =new Set(['ASCENDING', 'DESCENDING', 'INDEXED', 'DEPENDING', ...CLAUSE_WORDS]);
+const OCCURS_WORDS = new Set(['ASCENDING', 'DESCENDING', 'INDEXED', 'DEPENDING', ...CLAUSE_WORDS]);
 
 const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)$/;
 const STRING_PREFIXES = new Set(['X', 'N', 'NX', 'NC', 'Z', 'B', 'BX', 'G', 'GX']);
