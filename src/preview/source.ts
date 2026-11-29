@@ -19,9 +19,11 @@ function expandTabs(line: string): string {
 	return out;
 }
 
-/** Returns the quote character of the literal still open at the end of `text`, if any. */
-function openQuote(text: string): string | undefined {
-	let q: string | undefined;
+/**
+ * Returns the quote character of the literal still open at the end of
+ * `text`, if any; `q` is the quote of a literal already open at its start.
+ */
+function openQuote(text: string, q?: string): string | undefined {
 	for (const ch of text) {
 		if (q) {
 			if (ch === q) q = undefined; // a doubled quote toggles twice
@@ -61,6 +63,11 @@ export function extractSource(blockText: string, format: 'fixed' | 'free'): { li
 	let tabWarned = false;
 	/** Physical line of the last kept line when it ends inside an open literal. */
 	let openAt: number | undefined;
+	/**
+	 * Quote of the literal open at the end of the last kept line. Tracked as
+	 * lines are added, so long continuation chains are not rescanned.
+	 */
+	let lastQuote: string | undefined;
 	const unclosed = (at: number) =>
 		warnings.push({ message: `Line ${at}: literal not closed before column 72`, line: at });
 
@@ -80,16 +87,18 @@ export function extractSource(blockText: string, format: 'fixed' | 'free'): { li
 
 		if (indicator === '-') {
 			const prev = lines[lines.length - 1];
-			const q = prev ? openQuote(prev.text) : undefined;
+			const q = prev ? lastQuote : undefined;
 			const at = q ? text.indexOf(q) : -1;
 			if (prev && q && at >= 0) {
 				const width = TEXT_END - TEXT_START;
 				const last = segLen.length - 1;
 				const used = segLen[last] ?? width;
 				if (used < width) prev.text += ' '.repeat(width - used);
-				prev.text += stripComment(text.slice(at + 1), q);
+				const added = stripComment(text.slice(at + 1), q);
+				prev.text += added;
 				segLen[last] = text.length;
-				if (openQuote(prev.text)) openAt = line;
+				lastQuote = openQuote(added, q);
+				if (lastQuote) openAt = line;
 				return;
 			}
 			warnings.push({ message: 'Continuation line has no open literal to continue', line });
@@ -98,7 +107,8 @@ export function extractSource(blockText: string, format: 'fixed' | 'free'): { li
 		const kept = stripComment(text);
 		lines.push({ text: kept, line });
 		segLen.push(text.length);
-		if (openQuote(kept)) openAt = line;
+		lastQuote = openQuote(kept);
+		if (lastQuote) openAt = line;
 	});
 	if (openAt !== undefined) unclosed(openAt);
 

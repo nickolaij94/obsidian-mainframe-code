@@ -64,13 +64,40 @@ function emit(item: DataItem, offset: number, indices: number[], out: Field[]): 
 	}
 }
 
+/**
+ * The longest record the preview lays out, in bytes and in fields: the
+ * largest QSAM record IBM allows. Nested OCCURS can otherwise ask for
+ * billions of fields and hang the app.
+ */
+export const MAX_RECORD = 32760;
+
+/** Fields `emit` would produce for the item, all occurrences included. */
+function fieldCount(item: DataItem): number {
+	const count = item.occurs ?? 1;
+	if (isLeaf(item) || item.value !== undefined) return count;
+	let total = 0;
+	for (const child of layoutChildren(item)) total += fieldCount(child);
+	return count * total;
+}
+
+const thousands = (n: number) => n.toLocaleString('en-US');
+
 /** Lay out a 01/77 record: offsets, lengths and one field per elementary item. */
 export function layoutRecord(record: DataItem): RecordLayout {
 	const fields: Field[] = [];
 	const warnings: Warning[] = [];
-	emit({ ...record, occurs: undefined }, 0, [], fields);
+	const top = { ...record, occurs: undefined };
+	const length = itemLength(record);
+	const tooLong = length > MAX_RECORD;
+	if (tooLong || fieldCount(top) > MAX_RECORD) {
+		const message = tooLong
+			? `${record.name}: ${thousands(length)} bytes is more than a record can hold (${thousands(MAX_RECORD)}); not shown`
+			: `${record.name}: more than ${thousands(MAX_RECORD)} fields; not shown`;
+		return { name: record.name, length, fields, item: record, warnings: [{ message, line: record.line }], tooLarge: true };
+	}
+	emit(top, 0, [], fields);
 	check(record, warnings);
-	return { name: record.name, length: itemLength(record), fields, item: record, warnings };
+	return { name: record.name, length, fields, item: record, warnings };
 }
 
 const span = (item: DataItem): number => itemLength(item) * (item.occurs ?? 1);

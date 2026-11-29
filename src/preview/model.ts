@@ -101,6 +101,7 @@ export function buildPreview(input: PreviewInput): PreviewModel {
 			}
 			const layout = layoutOf(record);
 			used.add(layout);
+			if (layout.tooLarge) continue;
 			const text = render(layout, 0, row.values);
 			if (last && last.record === layout.name) last.lines.push(text);
 			else {
@@ -122,13 +123,16 @@ export function buildPreview(input: PreviewInput): PreviewModel {
 		} else {
 			for (const record of parsed.records) {
 				if (record.section !== 'working-storage' && record.section !== 'file' && record.section !== 'none') continue;
-				if (looksLikePrintLine(layoutOf(record))) chosen.push(record);
+				const layout = layoutOf(record);
+				if (layout.tooLarge) layout.warnings.forEach((w) => add(formatWarning(w)));
+				else if (looksLikePrintLine(layout)) chosen.push(record);
 				else skipped++;
 			}
 		}
 		for (const record of chosen) {
 			const layout = layoutOf(record);
 			layout.warnings.forEach((w) => add(formatWarning(w)));
+			if (layout.tooLarge) continue;
 			const count = generatedRowCount(layout);
 			const lines: string[] = [];
 			for (let v = 0; v < count; v++) lines.push(render(layout, v));

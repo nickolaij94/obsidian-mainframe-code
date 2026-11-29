@@ -87,4 +87,6 @@ export interface RecordLayout {
 	fields: Field[];
 	item: DataItem;
 	warnings: Warning[];
+	/** Over the size limit: not laid out (no fields) and never shown. */
+	tooLarge?: boolean;
 }

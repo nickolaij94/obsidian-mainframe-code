@@ -133,3 +133,14 @@ describe('final review fixes (source)', () => {
 		expect(twice.warnings).toEqual([{ message: 'Line 3: literal not closed before column 72', line: 3 }]);
 	});
 });
+
+describe('long continuation chains', () => {
+	it('joins 4,999 continuation lines in linear time', () => {
+		const lines = ["       01  R PIC X(9999) VALUE 'START", ...Array(4998).fill("      -    'ABC")];
+		const start = Date.now();
+		const { lines: out } = extractSource(lines.join('\n'), 'fixed');
+		expect(Date.now() - start).toBeLessThan(1000);
+		expect(out).toHaveLength(1);
+		expect(out[0]!.text.endsWith('ABC')).toBe(true);
+	});
+});

@@ -154,8 +154,8 @@ It is a layout preview, not a compiler or an interpreter. Nothing in the PROCEDU
 
 - `COPY` members aren't resolved. Only the block itself is read.
 - Not supported: `DECIMAL-POINT IS COMMA`, `CURRENCY SIGN` other than `$`, Report Writer, national and DBCS pictures, floating-point.
-- Only unindented fences at the start of a line get a panel. Callouts, blockquotes and lists don't, though the block is still highlighted.
-- Blocks over 5,000 lines show "too large to preview".
+- Blocks at the top level of a note, in callouts and in blockquotes get a panel. Blocks in lists don't, though they are still highlighted.
+- Blocks over 5,000 lines show "too large to preview". Records over 32,760 bytes or fields (the largest QSAM record) are not shown, with a warning.
 - Wide records scroll sideways inside the panel.
 - In Live Preview and Source mode the panel updates as you type. In Reading view it updates after you save the note, when only the sample block changed.
 

@@ -68,3 +68,42 @@ describe('buildPreview', () => {
 		expect(m.notes).toEqual(['Too large to preview (over 5,000 lines)']);
 	});
 });
+
+describe('oversized records (a hostile block must not hang the app)', () => {
+	const run = (code: string, names?: string[], sample?: string) =>
+		buildPreview({ code, format: 'free', names, sample, extraSample: false });
+
+	it('refuses records longer than 32,760 bytes, quickly', () => {
+		const start = Date.now();
+		const m = run('01 R. 05 G OCCURS 1000. 10 H OCCURS 1000. 15 I OCCURS 1000. 20 A PIC X.', ['R']);
+		expect(Date.now() - start).toBeLessThan(1000);
+		expect(m.sections).toEqual([]);
+		expect(m.warnings).toContain('Line 1: R: 1,000,000,000 bytes is more than a record can hold (32,760); not shown');
+	});
+
+	it('refuses records with too many fields even when they take no bytes', () => {
+		const start = Date.now();
+		const m = run('01 R. 05 G OCCURS 99999999.', ['R']);
+		expect(Date.now() - start).toBeLessThan(1000);
+		expect(m.sections).toEqual([]);
+		expect(m.warnings.some((w) => w.includes('more than 32,760 fields; not shown'))).toBe(true);
+	});
+
+	it('does not lay out a huge record just to decide whether it is a print line', () => {
+		const start = Date.now();
+		const m = run('01 R. 05 G OCCURS 1000. 10 H OCCURS 1000. 15 I OCCURS 1000. 20 A PIC X.');
+		expect(Date.now() - start).toBeLessThan(1000);
+		expect(m.sections).toEqual([]);
+	});
+
+	it('refuses them when a sample row names them', () => {
+		const m = run('01 R. 05 A PIC X OCCURS 40000.', undefined, 'R');
+		expect(m.sections).toEqual([]);
+		expect(m.warnings.some((w) => w.includes('40,000 bytes is more than a record can hold'))).toBe(true);
+	});
+
+	it('still shows a record at the limit', () => {
+		const m = run('01 R. 05 A PIC X(32760) VALUE "Z".', ['R']);
+		expect(m.sections[0]?.length).toBe(32760);
+	});
+});
