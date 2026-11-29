@@ -32,6 +32,7 @@ describe('buildPreview', () => {
 		expect(m.sections).toHaveLength(1);
 		expect(m.sections[0]).toMatchObject({ record: 'WS-COUNT', lines: ['##'] });
 		expect(m.warnings.some((w) => w.includes('USAGE'))).toBe(true);
+		expect(buildPreview({ code, format: 'free', names: ['NOPE'] }).warnings).toContain('preview=: no record NOPE');
 	});
 
 	it('renders sample rows in order', () => {

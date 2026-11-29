@@ -117,7 +117,7 @@ export function buildPreview(input: PreviewInput): PreviewModel {
 			for (const name of input.names) {
 				const record = byName(name);
 				if (record) chosen.push(record);
-				else add(`no record ${name}`);
+				else add(`preview=: no record ${name}`);
 			}
 		} else {
 			for (const record of parsed.records) {

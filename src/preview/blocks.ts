@@ -20,7 +20,7 @@ export interface PreviewBlock {
 }
 
 export function parseFence(line: string): FenceInfo | null {
-	const m = /^(`{3,}|~{3,})\s*(\S*)(.*)$/.exec(line);
+	const m = /^(`{3,}|~{3,})\s*(\S*)(.*)$/.exec(line.replace(/\r$/, ''));
 	if (!m) return null;
 	const marker = m[1]!;
 	// A backtick fence's info string may not contain backticks.
@@ -29,8 +29,8 @@ export function parseFence(line: string): FenceInfo | null {
 	const words = rest ? rest.split(/\s+/).map((w) => w.toLowerCase()) : [];
 	const info: FenceInfo = { lang: m[2]!, preview: false, words, marker };
 	for (const raw of rest ? rest.split(/\s+/) : []) {
-		if (raw === 'preview') info.preview = true;
-		else if (/^preview=./.test(raw)) {
+		if (raw.toLowerCase() === 'preview') info.preview = true;
+		else if (/^preview=./i.test(raw)) {
 			info.preview = true;
 			info.names = raw
 				.slice('preview='.length)
@@ -49,7 +49,8 @@ interface Fenced {
 	text: string;
 }
 
-function scanFences(lines: string[]): Fenced[] {
+function scanFences(rawLines: string[]): Fenced[] {
+	const lines = rawLines.map((l) => (l.endsWith('\r') ? l.slice(0, -1) : l));
 	const out: Fenced[] = [];
 	for (let i = 0; i < lines.length; i++) {
 		const info = parseFence(lines[i]!);
@@ -58,12 +59,13 @@ function scanFences(lines: string[]): Fenced[] {
 		let close = -1;
 		for (let j = i + 1; j < lines.length; j++) {
 			const t = lines[j]!.trimEnd();
-			if (t.length >= info.marker.length && [...t].every((c) => c === ch)) {
+			if (t.length >= info.marker.length && t[0] === ch && !t.split('').some((c) => c !== ch)) {
 				close = j;
 				break;
 			}
 		}
-		if (close < 0) continue;
+		// An unclosed fence swallows the rest of the note.
+		if (close < 0) break;
 		out.push({ info, fenceLine: i, closeLine: close, text: lines.slice(i + 1, close).join('\n') });
 		i = close;
 	}

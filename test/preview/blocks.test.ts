@@ -63,4 +63,26 @@ describe('findPreviewBlocks', () => {
 		const [b] = findPreviewBlocks(['```cobol-free preview=a', 'A', '```'], langOf);
 		expect(b).toMatchObject({ lang: 'cobol-free', names: ['A'] });
 	});
+
+	it('handles CRLF lines', () => {
+		const note = ['```cobol preview', '01 R PIC X.', '```', '```cobol-sample', 'R', '```'].join('\r\n');
+		const [b] = findPreviewBlocks(note.split('\n'), langOf);
+		expect(b!.code).toBe('01 R PIC X.');
+		expect(b!.sample!.text).toBe('R');
+	});
+
+	it('lets an unclosed fence swallow the rest of the note', () => {
+		expect(findPreviewBlocks(['````md', '```cobol preview', 'A', '```'], langOf)).toEqual([]);
+	});
+
+	it('scans many unclosed fences quickly', () => {
+		const start = Date.now();
+		expect(findPreviewBlocks(Array.from({ length: 20000 }, () => '```js'), langOf)).toEqual([]);
+		expect(Date.now() - start).toBeLessThan(200);
+	});
+
+	it('matches preview case-insensitively', () => {
+		expect(parseFence('```cobol Preview')?.preview).toBe(true);
+		expect(parseFence('```cobol PREVIEW=a,b')?.names).toEqual(['A', 'B']);
+	});
 });
