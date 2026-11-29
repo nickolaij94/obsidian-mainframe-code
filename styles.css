@@ -208,3 +208,39 @@ body:not(.mfc-no-fit) .markdown-source-view.mod-cm6 .cm-content .cm-line.HyperMD
 	color: var(--code-tag);
 	font-weight: bold;
 }
+
+/* Layout preview panel (Reading view) */
+.mfc-preview {
+	font-family: var(--font-monospace);
+	font-size: var(--code-size);
+	background: var(--code-background);
+	border-top: 1px solid var(--background-modifier-border);
+	padding: var(--size-4-2) var(--size-4-3);
+	overflow-x: auto;
+}
+
+.mfc-pv-label,
+.mfc-pv-ruler {
+	color: var(--code-comment);
+	white-space: pre;
+}
+
+.mfc-pv-label:not(:first-child) {
+	margin-top: var(--size-4-2);
+}
+
+.mfc-pv-line {
+	white-space: pre;
+}
+
+.mfc-pv-pad {
+	background: var(--background-modifier-hover);
+}
+
+.mfc-pv-warn {
+	color: var(--text-warning);
+}
+
+.mfc-pv-note {
+	color: var(--text-muted);
+}

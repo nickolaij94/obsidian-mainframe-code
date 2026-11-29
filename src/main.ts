@@ -2,8 +2,9 @@ import type { Extension } from '@codemirror/state';
 import { debounce, MarkdownView, Plugin } from 'obsidian';
 import { createEditorGuides } from './guides/editor';
 import { clearFitCache, setMinFitPx } from './guides/fit';
-import { readingViewGuides } from './guides/reading';
+import { createReadingViewGuides } from './guides/reading';
 import { configureLanguages } from './languages';
+import { createReadingPreview } from './preview/reading';
 import { DEFAULT_SETTINGS, MainframeCodeSettingTab, type MainframeCodeSettings, sanitizeSettings } from './settings';
 
 export default class MainframeCodePlugin extends Plugin {
@@ -17,7 +18,7 @@ export default class MainframeCodePlugin extends Plugin {
 		this.trackWindows();
 		this.applyGlobalSettings();
 
-		this.registerMarkdownPostProcessor(readingViewGuides);
+		this.registerMarkdownPostProcessor(createReadingViewGuides(createReadingPreview(this)));
 		this.editorExtensions.push(createEditorGuides());
 		this.registerEditorExtension(this.editorExtensions);
 		// A theme or font change can change the code font's character width.

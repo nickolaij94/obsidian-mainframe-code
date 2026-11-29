@@ -1,6 +1,7 @@
 import { MarkdownRenderChild, type MarkdownPostProcessor } from 'obsidian';
 import { isRendered, renderBlock } from '../render-block';
 import { blockClasses, isFixedFormat, langFromClassList, type MainframeLang } from '../languages';
+import type { createReadingPreview } from '../preview/reading';
 import { FIT_SIZE_VAR, fitSizePx, horizontalPadding } from './fit';
 
 /**
@@ -9,7 +10,7 @@ import { FIT_SIZE_VAR, fitSizePx, horizontalPadding } from './fit';
  * keep their font small enough that 80 columns fit, and render them with
  * the plugin's own highlighting.
  */
-export const readingViewGuides: MarkdownPostProcessor = (el, ctx) => {
+export const createReadingViewGuides = (preview: ReturnType<typeof createReadingPreview>): MarkdownPostProcessor => (el, ctx) => {
 	el.querySelectorAll<HTMLElement>('pre > code[class*="language-"]').forEach((code) => {
 		const lang = langFromClassList(code.classList);
 		const pre = code.parentElement;
@@ -17,6 +18,7 @@ export const readingViewGuides: MarkdownPostProcessor = (el, ctx) => {
 		pre.classList.add(...blockClasses(lang));
 		renderBlock(code, lang);
 		ctx.addChild(new CodeBlockChild(pre, code, lang));
+		if (lang === 'cobol' || lang === 'cobol-free') preview(el, ctx, pre, code);
 	});
 };
 
