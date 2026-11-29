@@ -17,6 +17,8 @@ export interface PreviewBlock {
 	code: string;
 	sample?: { fenceLine: number; closeLine: number; text: string };
 	extraSample: boolean;
+	/** Inside a blockquote or callout (`> ` lines); `code` has the markers stripped. */
+	quoted: boolean;
 }
 
 export function parseFence(line: string): FenceInfo | null {
@@ -47,27 +49,60 @@ interface Fenced {
 	fenceLine: number;
 	closeLine: number;
 	text: string;
+	depth: number;
+}
+
+const QUOTE_LEVEL = /^ {0,3}> ?/;
+
+/** How many `>` markers open the line. */
+function quoteDepth(line: string): number {
+	let depth = 0;
+	while (QUOTE_LEVEL.test(line)) {
+		line = line.replace(QUOTE_LEVEL, '');
+		depth++;
+	}
+	return depth;
+}
+
+/** The line with `depth` quote markers removed, or null if it has fewer. */
+function unquote(line: string, depth: number): string | null {
+	for (let d = 0; d < depth; d++) {
+		if (!QUOTE_LEVEL.test(line)) return null;
+		line = line.replace(QUOTE_LEVEL, '');
+	}
+	return line;
 }
 
 function scanFences(rawLines: string[]): Fenced[] {
 	const lines = rawLines.map((l) => (l.endsWith('\r') ? l.slice(0, -1) : l));
 	const out: Fenced[] = [];
 	for (let i = 0; i < lines.length; i++) {
-		const info = parseFence(lines[i]!);
+		const depth = quoteDepth(lines[i]!);
+		const info = parseFence(unquote(lines[i]!, depth)!);
 		if (!info) continue;
 		const ch = info.marker[0]!;
 		let close = -1;
+		let quoteEnded = false;
+		const body: string[] = [];
 		for (let j = i + 1; j < lines.length; j++) {
+			const inner = unquote(lines[j]!, depth);
+			// The quote ended before the fence closed: the block ends with it.
+			if (inner === null) {
+				quoteEnded = true;
+				break;
+			}
 			// A closing fence may be indented by up to three spaces.
-			const t = lines[j]!.trimEnd().replace(/^ {0,3}/, '');
+			const t = inner.trimEnd().replace(/^ {0,3}/, '');
 			if (t.length >= info.marker.length && t[0] === ch && !t.split('').some((c) => c !== ch)) {
 				close = j;
 				break;
 			}
+			body.push(inner);
 		}
+		if (quoteEnded) continue;
 		// An unclosed fence swallows the rest of the note.
 		if (close < 0) break;
-		out.push({ info, fenceLine: i, closeLine: close, text: lines.slice(i + 1, close).join('\n') });
+		out.push({ info, fenceLine: i, closeLine: close, text: body.join('\n'), depth });
 		i = close;
 	}
 	return out;
@@ -86,6 +121,7 @@ export function findPreviewBlocks(lines: string[], langOf: (name: string) => str
 			lang,
 			code: f.text,
 			extraSample: false,
+			quoted: f.depth > 0,
 		};
 		if (f.info.names) block.names = f.info.names;
 		const next = fences[idx + 1];

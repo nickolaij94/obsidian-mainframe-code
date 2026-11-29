@@ -1,5 +1,6 @@
 import { type EditorState, type Range, StateField } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
+import { editorLivePreviewField } from 'obsidian';
 import { langFromName } from '../languages';
 import { findPreviewBlocks, type PreviewBlock } from './blocks';
 import { buildPreview, type PreviewModel } from './model';
@@ -36,6 +37,14 @@ class PreviewWidget extends WidgetType {
 		return panel;
 	}
 
+	/** Refills the existing panel, so its sideways scroll survives edits. */
+	updateDOM(dom: HTMLElement) {
+		const scrollLeft = dom.scrollLeft;
+		dom.replaceChildren(...Array.from(renderPanel(this.cached.model).childNodes));
+		dom.scrollLeft = scrollLeft;
+		return true;
+	}
+
 	ignoreEvent() {
 		return true;
 	}
@@ -60,7 +69,11 @@ function buildWidgets(state: EditorState): DecorationSet {
 	}
 	const used = new Set<string>();
 	const ranges: Range<Decoration>[] = [];
+	// Live Preview draws callouts as rendered widgets, and the Reading view
+	// hook adds the panel inside them; only Source mode needs one from here.
+	const livePreview = state.field(editorLivePreviewField, false) ?? false;
 	for (const block of findPreviewBlocks(text.split('\n'), langFromName)) {
+		if (block.quoted && livePreview) continue;
 		const key = keyFor(block);
 		try {
 			let cached = modelCache.get(key);
@@ -90,6 +103,10 @@ function buildWidgets(state: EditorState): DecorationSet {
 export const createPreviewField = () =>
 	StateField.define<DecorationSet>({
 		create: (state) => buildWidgets(state),
-		update: (value, tr) => (tr.docChanged ? buildWidgets(tr.state) : value),
+		update: (value, tr) =>
+			tr.docChanged ||
+			tr.startState.field(editorLivePreviewField, false) !== tr.state.field(editorLivePreviewField, false)
+				? buildWidgets(tr.state)
+				: value,
 		provide: (f) => EditorView.decorations.from(f),
 	});

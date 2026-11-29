@@ -96,3 +96,39 @@ describe('final review fixes (blocks)', () => {
 		expect(findPreviewBlocks(['```cobol preview', '01 R PIC X.', '    ```'], langOf)).toEqual([]);
 	});
 });
+
+describe('blocks inside callouts and blockquotes', () => {
+	it('finds a preview block in a callout and strips the quote marker', () => {
+		const [b] = findPreviewBlocks(
+			['> [!note] C', '> ```cobol preview', '>        01  R PIC X.', '> ```', 'after'],
+			langOf,
+		);
+		expect(b).toMatchObject({ fenceLine: 1, closeLine: 3, code: '       01  R PIC X.', quoted: true });
+	});
+
+	it('marks top-level blocks as not quoted', () => {
+		const [b] = findPreviewBlocks(['```cobol preview', '01 R PIC X.', '```'], langOf);
+		expect(b?.quoted).toBe(false);
+	});
+
+	it('pairs a quoted sample block and handles nested quotes', () => {
+		const [b] = findPreviewBlocks(
+			['>> ```cobol preview', '>> 01 R PIC X.', '>>```', '>> ```cobol-sample', '>> R: R = "A"', '>> ```'],
+			langOf,
+		);
+		expect(b).toMatchObject({ code: '01 R PIC X.', quoted: true, sample: { text: 'R: R = "A"' } });
+	});
+
+	it('does not run a quoted fence past the end of the quote', () => {
+		const blocks = findPreviewBlocks(
+			['> ```cobol preview', '> 01 R PIC X.', 'outside', '```cobol preview', '01 S PIC X.', '```'],
+			langOf,
+		);
+		expect(blocks.map((b) => b.code)).toEqual(['01 S PIC X.']);
+	});
+
+	it('keeps a quote character inside a top-level block', () => {
+		const [b] = findPreviewBlocks(['```cobol preview', '> 01 R PIC X.', '```'], langOf);
+		expect(b?.code).toBe('> 01 R PIC X.');
+	});
+});

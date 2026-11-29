@@ -28,11 +28,11 @@ export const createReadingViewGuides = (preview: ReturnType<typeof createReading
 	});
 };
 
-/** The note's lines and this section's first line, when Obsidian can tell us. */
+/** The note's lines and this section's line range, when Obsidian can tell us. */
 function linesOf(el: HTMLElement, ctx: MarkdownPostProcessorContext): SectionLines | null {
 	try {
 		const info = ctx.getSectionInfo(el);
-		return info ? { lines: info.text.split('\n'), lineStart: info.lineStart } : null;
+		return info ? { lines: info.text.split('\n'), lineStart: info.lineStart, lineEnd: info.lineEnd } : null;
 	} catch {
 		return null;
 	}

@@ -219,6 +219,18 @@ body:not(.mfc-no-fit) .markdown-source-view.mod-cm6 .cm-content .cm-line.HyperMD
 	overflow-x: auto;
 }
 
+/* Reading view: join the panel to its code block, with no gap between them. */
+.markdown-rendered pre:has(+ .mfc-preview) {
+	margin-bottom: 0;
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+}
+
+.markdown-rendered pre + .mfc-preview {
+	margin-bottom: var(--p-spacing);
+	border-radius: 0 0 var(--code-radius) var(--code-radius);
+}
+
 .mfc-pv-label,
 .mfc-pv-ruler {
 	color: var(--code-comment);
