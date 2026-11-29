@@ -94,11 +94,26 @@ export function parsePicture(pic: string): Picture | { error: string } {
 	} else if (hasX) {
 		category = hasInsertion ? 'alphanumeric-edited' : 'alphanumeric';
 	} else if (hasA) {
-		if (has9) category = hasInsertion ? 'alphanumeric-edited' : 'alphanumeric';
-		else category = has('0') || has('/') ? 'alphanumeric-edited' : 'alphabetic';
+		if (hasInsertion) category = 'alphanumeric-edited';
+		else category = has9 ? 'alphanumeric' : 'alphabetic';
 	} else category = hasInsertion ? 'numeric-edited' : 'numeric';
 
+	if (symbols.indexOf('S') > 0 || symbols.indexOf('S') !== symbols.lastIndexOf('S')) {
+		return { error: 'S must be the first symbol of a PICTURE' };
+	}
 	const roles = rolesOf(symbols);
+	let seenNine = false;
+	let seenPoint = false;
+	for (const [i, role] of roles.entries()) {
+		if (symbols[i] === '.' || symbols[i] === 'V') seenPoint = true;
+		if (role.kind === 'nine') seenNine = true;
+		if ((role.kind === 'z' || role.kind === 'star') && seenNine) {
+			return { error: 'Z or * cannot follow 9 in a PICTURE' };
+		}
+		if ((role.kind === 'fins' || role.kind === 'fdig') && seenPoint) {
+			return { error: 'A floating string cannot continue past the decimal point' };
+		}
+	}
 	let intDigits = 0;
 	let fracDigits = 0;
 	let afterPoint = false;
@@ -197,6 +212,7 @@ function editNumber(pic: Picture, digits: string[], negative: boolean, zero: boo
 			case 'skip':
 				break;
 			case 'point':
+				placeFloat(); // all-zero integer part: the float sits just left of the point
 				out.push('.');
 				break;
 			case 'ins':

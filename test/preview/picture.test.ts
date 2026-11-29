@@ -80,3 +80,20 @@ describe('parseDecimal', () => {
 		expect(parseDecimal('abc')).toBeNull();
 	});
 });
+
+describe('review fixes', () => {
+	it('keeps the decimal point when floating insertion is still pending', () => {
+		expect(num('$$,$$$.99', '0.5').text).toBe('     $.50');
+		expect(num('---.99', '-0.5').text).toBe('  -.50');
+		expect(num('+++.99', '0.5').text).toBe('  +.50');
+	});
+	it('rejects invalid pictures', () => {
+		expect('error' in parsePicture('$$$.$$')).toBe(true);
+		expect('error' in parsePicture('9S9')).toBe(true);
+		expect('error' in parsePicture('Z9Z')).toBe(true);
+	});
+	it('treats A with B as alphanumeric-edited', () => {
+		expect(pic('AABAA').category).toBe('alphanumeric-edited');
+		expect(formatAlnum(pic('AABAA'), 'ABCD').text).toBe('AB CD');
+	});
+});
