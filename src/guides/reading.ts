@@ -18,7 +18,7 @@ export const createReadingViewGuides = (preview: ReturnType<typeof createReading
 		pre.classList.add(...blockClasses(lang));
 		renderBlock(code, lang);
 		ctx.addChild(new CodeBlockChild(pre, code, lang));
-		if (lang === 'cobol' || lang === 'cobol-free') preview(el, ctx, pre, code);
+		if (lang === 'cobol' || lang === 'cobol-free') preview(el, ctx, pre);
 	});
 };
 
