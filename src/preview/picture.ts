@@ -3,7 +3,9 @@ import type { Decimal, Picture, PictureCategory } from './types';
 const MAX_REPEAT = 32767;
 const VALID = new Set('AX9Z*B0/,.+-$SVP');
 const INSERTION = new Set([',', 'B', '0', '/']);
-const NUMERIC_EDIT = new Set(['Z', '*', '+', '-', '$', ',', '.', 'CR', 'DB']);
+/** Symbols a floating string may run through. */
+const IN_FLOAT = new Set([...INSERTION, '.', 'V']);
+const NUMERIC_EDIT =new Set(['Z', '*', '+', '-', '$', ',', '.', 'CR', 'DB']);
 const POSITIVE_ZONE = '{ABCDEFGHI';
 const NEGATIVE_ZONE = '}JKLMNOPQR';
 
@@ -24,11 +26,12 @@ function rolesOf(symbols: string[]): Role[] {
 		else if (s === 'CR' || s === 'DB') roles.push({ kind: 'cr', ch: s });
 		else if (s === '$' || s === '+' || s === '-') {
 			// A repeated floating symbol: the first is insertion-only, the rest are digit positions.
+			// The string may run through insertion characters and the decimal point.
 			let j = i - 1;
-			while (j >= 0 && INSERTION.has(symbols[j]!)) j--;
+			while (j >= 0 && IN_FLOAT.has(symbols[j]!)) j--;
 			const prev = j >= 0 ? roles[j] : undefined;
 			let k = i + 1;
-			while (k < symbols.length && INSERTION.has(symbols[k]!)) k++;
+			while (k < symbols.length && IN_FLOAT.has(symbols[k]!)) k++;
 			if (prev && (prev.kind === 'fins' || prev.kind === 'fdig') && symbols[j] === s) {
 				roles.push({ kind: 'fdig', ch: s });
 			} else if (symbols[k] === s) roles.push({ kind: 'fins', ch: s });
@@ -102,6 +105,9 @@ export function parsePicture(pic: string): Picture | { error: string } {
 		return { error: 'S must be the first symbol of a PICTURE' };
 	}
 	const roles = rolesOf(symbols);
+	// IBM: a floating string may continue past the decimal point only when
+	// it represents every digit position in the PICTURE.
+	const allFloat = !roles.some((r) => r.kind === 'nine' || r.kind === 'z' || r.kind === 'star');
 	let seenNine = false;
 	let seenPoint = false;
 	for (const [i, role] of roles.entries()) {
@@ -110,8 +116,10 @@ export function parsePicture(pic: string): Picture | { error: string } {
 		if ((role.kind === 'z' || role.kind === 'star') && seenNine) {
 			return { error: 'Z or * cannot follow 9 in a PICTURE' };
 		}
-		if ((role.kind === 'fins' || role.kind === 'fdig') && seenPoint) {
-			return { error: 'A floating string cannot continue past the decimal point' };
+		if ((role.kind === 'fins' || role.kind === 'fdig') && seenPoint && !allFloat) {
+			return {
+				error: 'A floating string can continue past the decimal point only if it fills every digit position',
+			};
 		}
 	}
 	let intDigits = 0;

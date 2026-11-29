@@ -88,7 +88,6 @@ describe('review fixes', () => {
 		expect(num('+++.99', '0.5').text).toBe('  +.50');
 	});
 	it('rejects invalid pictures', () => {
-		expect('error' in parsePicture('$$$.$$')).toBe(true);
 		expect('error' in parsePicture('9S9')).toBe(true);
 		expect('error' in parsePicture('Z9Z')).toBe(true);
 	});
@@ -105,5 +104,36 @@ describe('final review fixes', () => {
 		expect(num('ZZ,ZZZ.ZZ', '0.01').text).toBe('      .01');
 		expect(num('ZZZVZZ', '0.05').text).toBe('   05');
 		expect(num('ZZZZ.ZZ', '0').text).toBe('       ');
+	});
+});
+
+describe('floating insertion past the decimal point', () => {
+	it('measures a picture where every digit position floats', () => {
+		expect(pic('$$$.$$')).toMatchObject({ category: 'numeric-edited', length: 6, intDigits: 2, fracDigits: 2 });
+		expect(pic('$$,$$$.$$')).toMatchObject({ length: 9, intDigits: 4, fracDigits: 2 });
+		expect(pic('$$$V$$')).toMatchObject({ length: 5, intDigits: 2, fracDigits: 2 });
+		expect(pic('---.--')).toMatchObject({ length: 6, intDigits: 2, fracDigits: 2, signed: true });
+	});
+
+	it('edits like any floating string, printing fraction digits', () => {
+		expect(num('$$$.$$', '12.34').text).toBe('$12.34');
+		expect(num('$$$.$$', '1.5').text).toBe(' $1.50');
+		expect(num('$$$.$$', '0.05').text).toBe('  $.05');
+		expect(num('$$,$$$.$$', '1234.5').text).toBe('$1,234.50');
+		expect(num('---.--', '-0.5').text).toBe('  -.50');
+		expect(num('+++.++', '3').text).toBe(' +3.00');
+		expect(num('$$$V$$', '0.05').text).toBe('  $05');
+	});
+
+	it('blanks the whole field for zero', () => {
+		expect(num('$$$.$$', '0').text).toBe('      ');
+		expect(num('---.--', '-0').text).toBe('      ');
+	});
+
+	it('still rejects a float past the point when other digit positions exist', () => {
+		expect(parsePicture('$$9.$$')).toMatchObject({ error: expect.stringContaining('every digit position') });
+		expect(parsePicture('ZZ.$$')).toMatchObject({ error: expect.stringContaining('every digit position') });
+		expect(parsePicture('$$$.$9')).toMatchObject({ error: expect.stringContaining('every digit position') });
+		expect(parsePicture('99.$$')).toMatchObject({ error: expect.stringContaining('every digit position') });
 	});
 });
