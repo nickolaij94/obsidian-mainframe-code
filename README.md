@@ -128,6 +128,8 @@ TOTAL-LINE:  TOT-BAL = -1135.74
 ```
 ````
 
+![The example above in Reading view: the panel under the COBOL block prints each record with its length and a column ruler, using the sample block's values](docs/screenshots/cobol-preview.png)
+
 - Fields a row doesn't name use their `VALUE`, otherwise the largest generated value.
 - Values are plain text up to the next comma. Use `"…"` for commas or leading and trailing spaces. Numbers move into the field the way COBOL `MOVE` does (decimal point alignment, truncation).
 - Fields inside `OCCURS` are written `NAME(n)`.
