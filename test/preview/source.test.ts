@@ -92,3 +92,44 @@ describe('tokenize', () => {
 		expect(words('A, B; C')).toEqual(['word:A', 'word:B', 'word:C']);
 	});
 });
+
+describe('final review fixes (source)', () => {
+	it('strips floating *> comments in fixed format, outside literals', () => {
+		const block = [
+			fixed('000100', ' ', "    05 FILLER PIC X(3) VALUE 'AB:'.  *> label"),
+			fixed('000200', ' ', "    05 AMT PIC ZZ9.99. *> 'quoted'"),
+			fixed('000300', ' ', "    05 K PIC X(2) VALUE '*>'."),
+		].join('\n');
+		const r = extractSource(block, 'fixed');
+		expect(r.warnings).toEqual([]);
+		expect(tokenize(r.lines).map((t) => t.text)).toEqual([
+			'05', 'FILLER', 'PIC', 'X(3)', 'VALUE', 'AB:', '.',
+			'05', 'AMT', 'PIC', 'ZZ9.99', '.',
+			'05', 'K', 'PIC', 'X(2)', 'VALUE', '*>', '.',
+		]);
+	});
+
+	it('strips *> after a continued literal closes', () => {
+		const l1 = fixed('000100', ' ', "    05 F PIC X(70) VALUE 'AAAA");
+		const l2 = fixed('000200', '-', "    'B*>B'. *> note");
+		const toks = tokenize(extractSource(l1 + '\n' + l2, 'fixed').lines);
+		expect(toks.map((t) => t.kind)).toEqual(['word', 'word', 'word', 'word', 'word', 'literal', 'period']);
+		expect(toks[5]!.text.endsWith('B*>B')).toBe(true);
+	});
+
+	it('warns when a literal is not closed before column 72', () => {
+		const open = fixed('000100', ' ', "    05 F PIC X(70) VALUE 'AAAA");
+		const r = extractSource(open + '\n' + fixed('000200', ' ', '    05 G PIC X.'), 'fixed');
+		expect(r.warnings).toEqual([{ message: 'Line 1: literal not closed before column 72', line: 1 }]);
+		expect(extractSource(open, 'fixed').warnings).toEqual([
+			{ message: 'Line 1: literal not closed before column 72', line: 1 },
+		]);
+		const cont = extractSource(open + '\n' + fixed('000200', '-', "    'BB'."), 'fixed');
+		expect(cont.warnings).toEqual([]);
+		const twice = extractSource(
+			[open, fixed('000200', '*', 'comment'), fixed('000300', '-', "    'BB"), fixed('000400', ' ', '05 G PIC X.')].join('\n'),
+			'fixed',
+		);
+		expect(twice.warnings).toEqual([{ message: 'Line 3: literal not closed before column 72', line: 3 }]);
+	});
+});

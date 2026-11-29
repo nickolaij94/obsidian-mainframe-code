@@ -88,3 +88,11 @@ describe('findPreviewBlocks', () => {
 		expect(parseFence('```cobol PREVIEW=a,b')?.names).toEqual(['A', 'B']);
 	});
 });
+
+describe('final review fixes (blocks)', () => {
+	it('accepts a closing fence indented up to 3 spaces', () => {
+		const [b] = findPreviewBlocks(['```cobol preview', '01 R PIC X.', '   ```', 'after'], langOf);
+		expect(b).toMatchObject({ fenceLine: 0, closeLine: 2, code: '01 R PIC X.' });
+		expect(findPreviewBlocks(['```cobol preview', '01 R PIC X.', '    ```'], langOf)).toEqual([]);
+	});
+});

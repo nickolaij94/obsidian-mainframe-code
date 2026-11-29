@@ -156,7 +156,15 @@ export function parseDataItems(tokens: Token[]): { records: DataItem[]; warnings
 			warnings.push({ message: `COPY ${entry[1]?.text.toUpperCase() ?? ''} not expanded`, line: head.line });
 			continue;
 		}
-		if (head.kind !== 'word' || !/^\d{1,2}$/.test(head.text)) continue;
+		if (head.kind !== 'word' || !/^\d{1,2}$/.test(head.text)) {
+			if (section !== null && upper(entry[1]) !== 'DIVISION') {
+				warnings.push({
+					message: `Line ${head.line}: expected a level number, found ${head.text}; entry skipped`,
+					line: head.line,
+				});
+			}
+			continue;
+		}
 		const level = Number(head.text);
 		if (level === 66 || level === 88 || section === null) continue;
 
@@ -343,6 +351,9 @@ function parseEntry(
 			if (upper(entry[i]) === 'SEPARATE') {
 				i++;
 				item.signSeparate = side === 'LEADING' ? 'leading' : 'trailing';
+			} else if (side === 'LEADING') {
+				// IBM overpunches the first digit; the preview only overpunches the last.
+				warn('SIGN LEADING without SEPARATE not supported; sign shown on the last digit', tok.line);
 			}
 		} else {
 			warn(`unsupported clause ${tok.text}`, tok.line);

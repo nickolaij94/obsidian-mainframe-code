@@ -182,3 +182,46 @@ PROCEDURE DIVISION. MOVE 1 TO X.`,
 		expect(parse("COPY 'AB'.").warnings.map((w) => w.message)).toEqual(['COPY AB not expanded']);
 	});
 });
+
+describe('final review fixes (parse)', () => {
+	const fixedParse = (lines: string[]) =>
+		parseDataItems(tokenize(extractSource(lines.map((l) => '000100 ' + l).join('\n'), 'fixed').lines));
+
+	it('keeps the item after a fixed-format floating comment', () => {
+		const { records, warnings } = fixedParse([
+			'01  R.',
+			"    05 FILLER PIC X(3) VALUE 'AB:'.  *> label",
+			'    05 AMT PIC ZZ9.99.',
+		]);
+		expect(warnings).toEqual([]);
+		expect(names(records[0].children)).toEqual(['FILLER', 'AMT']);
+	});
+
+	it('warns when an entry does not start with a level number', () => {
+		const { records, warnings } = parse('01 R. 05 A PIC X. LABEL 05 B PIC X. 05 C PIC X.');
+		expect(names(records[0].children)).toEqual(['A', 'C']);
+		expect(warnings).toEqual([{ message: 'Line 1: expected a level number, found LABEL; entry skipped', line: 1 }]);
+	});
+
+	it('does not warn for headers, FD, COPY or non-data sections', () => {
+		const src = [
+			'DATA DIVISION.',
+			'FILE SECTION.',
+			'FD IN-FILE RECORDING MODE F.',
+			'01 IN-REC PIC X(80).',
+			'WORKING-STORAGE SECTION.',
+			'01 R PIC X.',
+			'REPORT SECTION.',
+			'RD RPT.',
+		].join('\n');
+		expect(parse(src).warnings).toEqual([]);
+	});
+
+	it('warns that SIGN LEADING without SEPARATE is shown on the last digit', () => {
+		expect(parse('01 R PIC S9(3) SIGN LEADING.').warnings.map((w) => w.message)).toEqual([
+			'R: SIGN LEADING without SEPARATE not supported; sign shown on the last digit',
+		]);
+		expect(parse('01 R PIC S9(3) SIGN TRAILING.').warnings).toEqual([]);
+		expect(parse('01 R PIC S9(3) SIGN IS LEADING SEPARATE CHARACTER.').warnings).toEqual([]);
+	});
+});

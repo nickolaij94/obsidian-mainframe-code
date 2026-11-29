@@ -58,7 +58,8 @@ function scanFences(rawLines: string[]): Fenced[] {
 		const ch = info.marker[0]!;
 		let close = -1;
 		for (let j = i + 1; j < lines.length; j++) {
-			const t = lines[j]!.trimEnd();
+			// A closing fence may be indented by up to three spaces.
+			const t = lines[j]!.trimEnd().replace(/^ {0,3}/, '');
 			if (t.length >= info.marker.length && t[0] === ch && !t.split('').some((c) => c !== ch)) {
 				close = j;
 				break;

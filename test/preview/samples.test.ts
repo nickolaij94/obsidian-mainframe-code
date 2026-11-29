@@ -169,3 +169,20 @@ describe('parseSampleBlock', () => {
 		}
 	});
 });
+
+describe('final review fixes (samples)', () => {
+	it('initialises VALUE regardless of JUSTIFIED and BLANK WHEN ZERO', () => {
+		const l = layout(`01 R.
+  05 FILLER PIC X(10) JUSTIFIED RIGHT VALUE 'TOTAL'.
+  05 N PIC 9(3) BLANK WHEN ZERO VALUE ZERO.
+  05 M PIC ZZ9 BLANK WHEN ZERO VALUE 0.`);
+		expect(renderLine(l, 0).text).toBe('TOTAL     ' + '000' + '  0');
+	});
+
+	it('still applies JUSTIFIED and BLANK WHEN ZERO to sample values', () => {
+		const l = layout(`01 R.
+  05 J PIC X(10) JUSTIFIED RIGHT VALUE 'TOTAL'.
+  05 N PIC 9(3) BLANK WHEN ZERO VALUE 5.`);
+		expect(renderLine(l, 0, new Map([['J', 'AB'], ['N', '0']])).text).toBe('        AB' + '   ');
+	});
+});

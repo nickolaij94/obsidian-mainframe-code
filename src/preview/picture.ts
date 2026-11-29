@@ -207,12 +207,18 @@ function editNumber(pic: Picture, digits: string[], negative: boolean, zero: boo
 	};
 	const signChar = (ch: string) => (ch === '$' ? '$' : negative ? '-' : ch === '+' ? '+' : ' ');
 	let k = 0;
-	for (const role of roles) {
+	roles.forEach((role, i) => {
 		switch (role.kind) {
 			case 'skip':
+				// V is an assumed decimal point: suppression stops there, as at '.'.
+				if (pic.symbols[i] === 'V') {
+					if (suppressing) placeFloat();
+					suppressing = false;
+				}
 				break;
 			case 'point':
 				placeFloat(); // all-zero integer part: the float sits just left of the point
+				suppressing = false; // zero suppression never continues past the decimal point
 				out.push('.');
 				break;
 			case 'ins':
@@ -243,7 +249,7 @@ function editNumber(pic: Picture, digits: string[], negative: boolean, zero: boo
 				}
 			}
 		}
-	}
+	});
 	return out.join('');
 }
 

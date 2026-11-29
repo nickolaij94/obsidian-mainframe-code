@@ -97,3 +97,13 @@ describe('review fixes', () => {
 		expect(formatAlnum(pic('AABAA'), 'ABCD').text).toBe('AB CD');
 	});
 });
+
+describe('final review fixes', () => {
+	it('stops zero suppression at the decimal point', () => {
+		expect(num('ZZZ.ZZ', '0.05').text).toBe('   .05');
+		expect(num('***.**', '0.05').text).toBe('***.05');
+		expect(num('ZZ,ZZZ.ZZ', '0.01').text).toBe('      .01');
+		expect(num('ZZZVZZ', '0.05').text).toBe('   05');
+		expect(num('ZZZZ.ZZ', '0').text).toBe('       ');
+	});
+});

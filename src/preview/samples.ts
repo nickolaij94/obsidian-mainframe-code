@@ -14,10 +14,14 @@ const repeatTo = (text: string, length: number): string => {
 	return text.repeat(Math.ceil(length / text.length)).slice(0, length);
 };
 
+/**
+ * The field's initial content from its VALUE clause. Enterprise COBOL initialises
+ * independently of JUSTIFIED and BLANK WHEN ZERO, so neither applies here.
+ */
 function valueText(field: Field, spec: ValueSpec): string {
 	const { item, length } = field;
 	const pic = item.picture;
-	const opts = { blankWhenZero: item.blankWhenZero, signSeparate: item.signSeparate };
+	const opts = { signSeparate: item.signSeparate };
 	switch (spec.kind) {
 		case 'figurative':
 			switch (spec.name) {
@@ -35,10 +39,10 @@ function valueText(field: Field, spec: ValueSpec): string {
 		case 'number': {
 			const dec = parseDecimal(spec.text);
 			if (pic && isNumeric(pic) && dec) return formatNumber(pic, dec, opts).text;
-			return pic ? formatAlnum(pic, spec.text, { justified: item.justified }).text : fit(spec.text, length);
+			return pic ? formatAlnum(pic, spec.text).text : fit(spec.text, length);
 		}
 		case 'literal':
-			return pic ? formatAlnum(pic, spec.text, { justified: item.justified }).text : fit(spec.text, length);
+			return pic ? formatAlnum(pic, spec.text).text : fit(spec.text, length);
 	}
 }
 
