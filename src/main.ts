@@ -4,6 +4,7 @@ import { createEditorGuides } from './guides/editor';
 import { clearFitCache, setMinFitPx } from './guides/fit';
 import { createReadingViewGuides } from './guides/reading';
 import { configureLanguages } from './languages';
+import { createPreviewField } from './preview/editor';
 import { createReadingPreview } from './preview/reading';
 import { DEFAULT_SETTINGS, MainframeCodeSettingTab, type MainframeCodeSettings, sanitizeSettings } from './settings';
 
@@ -19,7 +20,7 @@ export default class MainframeCodePlugin extends Plugin {
 		this.applyGlobalSettings();
 
 		this.registerMarkdownPostProcessor(createReadingViewGuides(createReadingPreview(this)));
-		this.editorExtensions.push(createEditorGuides());
+		this.editorExtensions.push(createEditorGuides(), createPreviewField());
 		this.registerEditorExtension(this.editorExtensions);
 		// A theme or font change can change the code font's character width.
 		this.registerEvent(this.app.workspace.on('css-change', clearFitCache));
@@ -99,7 +100,7 @@ export default class MainframeCodePlugin extends Plugin {
 		() => {
 			// A new ViewPlugin instance re-reads the settings in every editor.
 			this.editorExtensions.length = 0;
-			this.editorExtensions.push(createEditorGuides());
+			this.editorExtensions.push(createEditorGuides(), createPreviewField());
 			this.app.workspace.updateOptions();
 
 			this.app.workspace.getLeavesOfType('markdown').forEach((leaf) => {
