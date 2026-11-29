@@ -131,9 +131,22 @@ describe('floating insertion past the decimal point', () => {
 	});
 
 	it('still rejects a float past the point when other digit positions exist', () => {
-		expect(parsePicture('$$9.$$')).toMatchObject({ error: expect.stringContaining('every digit position') });
-		expect(parsePicture('ZZ.$$')).toMatchObject({ error: expect.stringContaining('every digit position') });
+		expect('error' in parsePicture('$$9.$$')).toBe(true);
+		expect('error' in parsePicture('ZZ.$$')).toBe(true);
 		expect(parsePicture('$$$.$9')).toMatchObject({ error: expect.stringContaining('every digit position') });
-		expect(parsePicture('99.$$')).toMatchObject({ error: expect.stringContaining('every digit position') });
+		expect(parsePicture('99.$$')).toMatchObject({ error: expect.stringContaining('start before') });
+	});
+
+	it('rejects a float that starts after the point, or a second float', () => {
+		expect(parsePicture('.$$')).toMatchObject({ error: expect.stringContaining('start before') });
+		expect(parsePicture('V$$')).toMatchObject({ error: expect.stringContaining('start before') });
+		expect('error' in parsePicture('$$$.--')).toBe(true);
+		expect(parsePicture('$$9--')).toMatchObject({ error: expect.stringContaining('only one floating string') });
+	});
+
+	it('keeps a fixed trailing sign after a float past the point', () => {
+		expect(pic('$$$.$$CR')).toMatchObject({ length: 8, intDigits: 2, fracDigits: 2, signed: true });
+		expect(num('$$$.$$CR', '-1.5').text).toBe(' $1.50CR');
+		expect(num('$$$.$$-', '1.5').text).toBe(' $1.50 ');
 	});
 });

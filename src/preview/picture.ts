@@ -5,7 +5,7 @@ const VALID = new Set('AX9Z*B0/,.+-$SVP');
 const INSERTION = new Set([',', 'B', '0', '/']);
 /** Symbols a floating string may run through. */
 const IN_FLOAT = new Set([...INSERTION, '.', 'V']);
-const NUMERIC_EDIT =new Set(['Z', '*', '+', '-', '$', ',', '.', 'CR', 'DB']);
+const NUMERIC_EDIT = new Set(['Z', '*', '+', '-', '$', ',', '.', 'CR', 'DB']);
 const POSITIVE_ZONE = '{ABCDEFGHI';
 const NEGATIVE_ZONE = '}JKLMNOPQR';
 
@@ -116,7 +116,13 @@ export function parsePicture(pic: string): Picture | { error: string } {
 		if ((role.kind === 'z' || role.kind === 'star') && seenNine) {
 			return { error: 'Z or * cannot follow 9 in a PICTURE' };
 		}
-		if ((role.kind === 'fins' || role.kind === 'fdig') && seenPoint && !allFloat) {
+		if (role.kind === 'fins' && seenPoint) {
+			return { error: 'A floating string must start before the decimal point' };
+		}
+		if (role.kind === 'fins' && roles.slice(0, i).some((r) => r.kind === 'fins')) {
+			return { error: 'A PICTURE can have only one floating string' };
+		}
+		if (role.kind === 'fdig' && seenPoint && !allFloat) {
 			return {
 				error: 'A floating string can continue past the decimal point only if it fills every digit position',
 			};
