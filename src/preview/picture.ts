@@ -110,6 +110,7 @@ export function parsePicture(pic: string): Picture | { error: string } {
 	const allFloat = !roles.some((r) => r.kind === 'nine' || r.kind === 'z' || r.kind === 'star');
 	let seenNine = false;
 	let seenPoint = false;
+	let seenFloat = false;
 	for (const [i, role] of roles.entries()) {
 		if (symbols[i] === '.' || symbols[i] === 'V') seenPoint = true;
 		if (role.kind === 'nine') seenNine = true;
@@ -119,8 +120,9 @@ export function parsePicture(pic: string): Picture | { error: string } {
 		if (role.kind === 'fins' && seenPoint) {
 			return { error: 'A floating string must start before the decimal point' };
 		}
-		if (role.kind === 'fins' && roles.slice(0, i).some((r) => r.kind === 'fins')) {
-			return { error: 'A PICTURE can have only one floating string' };
+		if (role.kind === 'fins') {
+			if (seenFloat) return { error: 'A PICTURE can have only one floating string' };
+			seenFloat = true;
 		}
 		if (role.kind === 'fdig' && seenPoint && !allFloat) {
 			return {
