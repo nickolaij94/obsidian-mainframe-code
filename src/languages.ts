@@ -47,6 +47,11 @@ export function langFromClassList(classList: DOMTokenList): MainframeLang | null
 	return null;
 }
 
+/** Whether the column ruler setting is on. */
+export function rulerOn(): boolean {
+	return settings.columnRuler;
+}
+
 function guidesOn(lang: MainframeLang): boolean {
 	if (lang === 'cobol') return settings.cobolGuides;
 	if (lang === 'jcl') return settings.jclGuides;

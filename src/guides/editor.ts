@@ -156,6 +156,7 @@ export const createEditorGuides = () => ViewPlugin.fromClass(
 
 		destroy() {
 			this.view.scrollDOM.style.removeProperty(FIT_SIZE_VAR);
+			this.view.scrollDOM.style.removeProperty('--mfc-line-pad');
 		}
 
 		/** Measure (read phase) and set the shrink-to-fit font size (write phase). */
@@ -165,14 +166,17 @@ export const createEditorGuides = () => ViewPlugin.fromClass(
 				read: (view) => {
 					const line = view.contentDOM.querySelector<HTMLElement>('.cm-line.mfc-fixed');
 					if (!line) return null;
-					return fitSizePx(line.clientWidth - horizontalPadding(line), line);
+					const px = fitSizePx(line.clientWidth - horizontalPadding(line), line);
+					// The column ruler widget sits outside the line; it copies the line's left padding.
+					return px === null ? null : { px, pad: getComputedStyle(line).paddingLeft };
 				},
-				write: (px, view) => {
-					if (px === null) return;
-					const value = `${px}px`;
-					if (value === this.lastFit) return;
-					this.lastFit = value;
-					view.scrollDOM.setCssProps({ [FIT_SIZE_VAR]: value });
+				write: (fit, view) => {
+					if (fit === null) return;
+					const value = `${fit.px}px`;
+					const key = `${value} ${fit.pad}`;
+					if (key === this.lastFit) return;
+					this.lastFit = key;
+					view.scrollDOM.setCssProps({ [FIT_SIZE_VAR]: value, '--mfc-line-pad': fit.pad });
 					// Line heights change with the font size; let CodeMirror re-measure.
 					view.requestMeasure();
 				},

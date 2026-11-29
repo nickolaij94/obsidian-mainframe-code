@@ -244,3 +244,33 @@ body:not(.mfc-no-fit) .markdown-source-view.mod-cm6 .cm-content .cm-line.HyperMD
 .mfc-pv-note {
 	color: var(--text-muted);
 }
+
+/*
+ * ---------- Column ruler ----------
+ *
+ * ISPF-style ruler (src/guides/ruler.ts): a div inside the Reading view
+ * `pre` (whose left padding is 16px, like the code's own offset) or a block
+ * widget in the editor, where --mfc-line-pad carries the code line's left
+ * padding (set from src/guides/editor.ts). Same font and shrink-to-fit size
+ * as the code so column 1 sits over column 1. Not selectable, so copying
+ * the block does not copy the ruler.
+ */
+.mfc-ruler.mfc-ruler {
+	font-family: var(--font-monospace);
+	font-size: var(--code-size);
+	line-height: var(--line-height-normal);
+	color: var(--code-comment);
+	white-space: pre;
+	user-select: none;
+	-webkit-user-select: none;
+	pointer-events: none;
+	padding: 0;
+}
+
+body:not(.mfc-no-fit) .mfc-ruler.mfc-ruler {
+	font-size: min(var(--code-size), var(--mfc-fit-size, 100vw));
+}
+
+.markdown-source-view.mod-cm6 .cm-content .mfc-ruler.mfc-ruler {
+	padding-left: var(--mfc-line-pad, 0);
+}

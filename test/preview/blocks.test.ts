@@ -14,6 +14,8 @@ describe('parseFence', () => {
 		});
 		expect(parseFence('```cobol previews')?.preview).toBe(false);
 		expect(parseFence('```cobol Ruler preview')?.words).toEqual(['ruler', 'preview']);
+		expect(parseFence('```jcl ruler')?.words).toEqual(['ruler']);
+		expect(parseFence('```cobol preview ruler')).toMatchObject({ preview: true, words: ['preview', 'ruler'] });
 	});
 
 	it('rejects indented and quoted fences', () => {

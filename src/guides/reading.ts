@@ -1,7 +1,8 @@
-import { MarkdownRenderChild, type MarkdownPostProcessor } from 'obsidian';
+import { MarkdownRenderChild, type MarkdownPostProcessor, type MarkdownPostProcessorContext } from 'obsidian';
 import { isRendered, renderBlock } from '../render-block';
-import { blockClasses, isFixedFormat, langFromClassList, type MainframeLang } from '../languages';
+import { blockClasses, isFixedFormat, langFromClassList, rulerOn, type MainframeLang } from '../languages';
 import type { createReadingPreview } from '../preview/reading';
+import { addReadingRuler, rulerWanted } from './ruler';
 import { FIT_SIZE_VAR, fitSizePx, horizontalPadding } from './fit';
 
 /**
@@ -17,10 +18,21 @@ export const createReadingViewGuides = (preview: ReturnType<typeof createReading
 		if (!lang || !pre) return;
 		pre.classList.add(...blockClasses(lang));
 		renderBlock(code, lang);
+		if (rulerWanted(lang, rulerOn() ? null : fenceLineOf(el, ctx), rulerOn())) addReadingRuler(pre);
 		ctx.addChild(new CodeBlockChild(pre, code, lang));
 		if (lang === 'cobol' || lang === 'cobol-free') preview(el, ctx, pre);
 	});
 };
+
+/** The opening fence line of the code block in this section, when Obsidian can tell us. */
+function fenceLineOf(el: HTMLElement, ctx: MarkdownPostProcessorContext): string | null {
+	try {
+		const info = ctx.getSectionInfo(el);
+		return info ? (info.text.split('\n')[info.lineStart] ?? null) : null;
+	} catch {
+		return null;
+	}
+}
 
 /**
  * Lives as long as the rendered block:

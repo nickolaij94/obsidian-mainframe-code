@@ -5,6 +5,7 @@ import type MainframeCodePlugin from './main';
 export interface MainframeCodeSettings {
 	cobolGuides: boolean;
 	jclGuides: boolean;
+	columnRuler: boolean;
 	guideOpacity: number;
 	useCustomGuideColor: boolean;
 	guideColor: string;
@@ -17,6 +18,7 @@ export interface MainframeCodeSettings {
 export const DEFAULT_SETTINGS: MainframeCodeSettings = {
 	cobolGuides: true,
 	jclGuides: true,
+	columnRuler: false,
 	guideOpacity: 55,
 	useCustomGuideColor: false,
 	guideColor: '#7f849c',
@@ -50,6 +52,7 @@ export function sanitizeSettings(raw: unknown): MainframeCodeSettings {
 	return {
 		cobolGuides: bool('cobolGuides', d.cobolGuides),
 		jclGuides: bool('jclGuides', d.jclGuides),
+		columnRuler: bool('columnRuler', d.columnRuler),
 		guideOpacity: num('guideOpacity', d.guideOpacity, 10, 100),
 		useCustomGuideColor: bool('useCustomGuideColor', d.useCustomGuideColor),
 		guideColor: /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color) ? color : d.guideColor,
@@ -95,6 +98,12 @@ export class MainframeCodeSettingTab extends PluginSettingTab {
 						desc: 'Lines after columns 2, 10, 16, 71 and 72 in ```jcl blocks.',
 						aliases: ['columns', 'ruler'],
 						control: { type: 'toggle', key: 'jclGuides', defaultValue: DEFAULT_SETTINGS.jclGuides },
+					},
+					{
+						name: 'Column ruler',
+						desc: 'An ISPF-style ruler (----+----1) above ```cobol and ```jcl blocks. Add `ruler` to a block\'s fence to show it on just that block.',
+						aliases: ['columns', 'ruler', 'cols'],
+						control: { type: 'toggle', key: 'columnRuler', defaultValue: DEFAULT_SETTINGS.columnRuler },
 					},
 					{
 						name: 'Guide strength',
