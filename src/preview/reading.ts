@@ -4,7 +4,13 @@ import { findPreviewBlocks, parseFence, type PreviewBlock } from './blocks';
 import { buildPreview, type PreviewModel } from './model';
 import { renderPanel } from './panel';
 
-type PreviewHook = (el: HTMLElement, ctx: MarkdownPostProcessorContext, pre: HTMLElement) => void;
+/** The note's lines and the first line of the section being rendered. */
+export interface SectionLines {
+	lines: string[];
+	lineStart: number;
+}
+
+type PreviewHook = (ctx: MarkdownPostProcessorContext, pre: HTMLElement, section: SectionLines | null) => void;
 
 const children = new WeakMap<HTMLElement, MarkdownRenderChild>();
 
@@ -26,14 +32,13 @@ function reportFailure(error: unknown) {
 
 /** Hook for COBOL blocks in Reading view: adds a layout panel under ` ```cobol preview ` blocks. */
 export function createReadingPreview(plugin: Plugin): PreviewHook {
-	return (el, ctx, pre) => {
+	return (ctx, pre, section) => {
 		try {
-			const info = ctx.getSectionInfo(el);
-			if (!info) return;
-			const lines = info.text.split('\n');
-			if (!parseFence(lines[info.lineStart] ?? '')?.preview) return;
+			if (!section) return;
+			const { lines, lineStart } = section;
+			if (!parseFence(lines[lineStart] ?? '')?.preview) return;
 			const blocks = findPreviewBlocks(lines, langFromName);
-			const block = blocks.find((b) => b.fenceLine === info.lineStart);
+			const block = blocks.find((b) => b.fenceLine === lineStart);
 			if (!block) return;
 			const occurrence = blocks.filter((b) => b.fenceLine < block.fenceLine && sameCode(b, block)).length;
 

@@ -1,7 +1,7 @@
 import { MarkdownRenderChild, type MarkdownPostProcessor, type MarkdownPostProcessorContext } from 'obsidian';
 import { isRendered, renderBlock } from '../render-block';
 import { blockClasses, isFixedFormat, langFromClassList, rulerOn, type MainframeLang } from '../languages';
-import type { createReadingPreview } from '../preview/reading';
+import type { createReadingPreview, SectionLines } from '../preview/reading';
 import { addReadingRuler, rulerWanted } from './ruler';
 import { FIT_SIZE_VAR, fitSizePx, horizontalPadding } from './fit';
 
@@ -12,23 +12,27 @@ import { FIT_SIZE_VAR, fitSizePx, horizontalPadding } from './fit';
  * the plugin's own highlighting.
  */
 export const createReadingViewGuides = (preview: ReturnType<typeof createReadingPreview>): MarkdownPostProcessor => (el, ctx) => {
+	// The section's note text, split at most once per section.
+	let section: SectionLines | null | undefined;
+	const sectionLines = () => (section === undefined ? (section = linesOf(el, ctx)) : section);
 	el.querySelectorAll<HTMLElement>('pre > code[class*="language-"]').forEach((code) => {
 		const lang = langFromClassList(code.classList);
 		const pre = code.parentElement;
 		if (!lang || !pre) return;
 		pre.classList.add(...blockClasses(lang));
 		renderBlock(code, lang);
-		if (rulerWanted(lang, rulerOn() ? null : fenceLineOf(el, ctx), rulerOn())) addReadingRuler(pre);
+		const s = rulerOn() ? null : sectionLines();
+		if (rulerWanted(lang, s ? (s.lines[s.lineStart] ?? null) : null, rulerOn())) addReadingRuler(pre);
 		ctx.addChild(new CodeBlockChild(pre, code, lang));
-		if (lang === 'cobol' || lang === 'cobol-free') preview(el, ctx, pre);
+		if (lang === 'cobol' || lang === 'cobol-free') preview(ctx, pre, sectionLines());
 	});
 };
 
-/** The opening fence line of the code block in this section, when Obsidian can tell us. */
-function fenceLineOf(el: HTMLElement, ctx: MarkdownPostProcessorContext): string | null {
+/** The note's lines and this section's first line, when Obsidian can tell us. */
+function linesOf(el: HTMLElement, ctx: MarkdownPostProcessorContext): SectionLines | null {
 	try {
 		const info = ctx.getSectionInfo(el);
-		return info ? (info.text.split('\n')[info.lineStart] ?? null) : null;
+		return info ? { lines: info.text.split('\n'), lineStart: info.lineStart } : null;
 	} catch {
 		return null;
 	}

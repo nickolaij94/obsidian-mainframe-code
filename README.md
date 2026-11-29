@@ -162,7 +162,7 @@ It is a layout preview, not a compiler or an interpreter. Nothing in the PROCEDU
 Community plugins run with the same access as Obsidian itself, so it's worth knowing what this one does:
 
 - **No network access.** The plugin makes no network requests and has no telemetry, analytics or accounts.
-- **Reads only what it draws.** It works on the text of `cobol` and `jcl` code blocks as Obsidian displays them. It doesn't read other notes, scan your vault or touch files outside it.
+- **Reads only what it draws.** It works on the text of `cobol` and `jcl` code blocks as Obsidian displays them. For a `preview` block it also reads the note the block is in, to find the `cobol-sample` block that follows, and listens for changes to that note so the panel stays current. It doesn't read other notes, scan your vault or touch files outside it.
 - **Stores only its settings**, in the plugin's own `data.json` inside your vault. The file is checked on load: unknown or invalid values are ignored and fall back to defaults.
 - **No Node or Electron APIs**, only standard browser features, which is also why it works on mobile.
 - **No HTML built from strings.** Code text is always inserted as plain text, so a code block can't inject markup or scripts.

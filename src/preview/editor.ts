@@ -11,23 +11,27 @@ import { renderPanel } from './panel';
  * come from a StateField, not a ViewPlugin.
  */
 
+interface CachedModel {
+	model: PreviewModel;
+	/** JSON of the model: equal signatures mean an identical panel. */
+	signature: string;
+}
+
 /** Models by block content; pruned to the keys of the latest build. */
-const modelCache = new Map<string, PreviewModel>();
+const modelCache = new Map<string, CachedModel>();
 
 class PreviewWidget extends WidgetType {
-	constructor(
-		private readonly key: string,
-		private readonly model: PreviewModel,
-	) {
+	constructor(private readonly cached: CachedModel) {
 		super();
 	}
 
+	/** Compares models, not block text, so edits that leave the panel unchanged keep its DOM and scroll. */
 	eq(other: PreviewWidget) {
-		return other.key === this.key;
+		return other.cached.signature === this.cached.signature;
 	}
 
 	toDOM() {
-		const panel = renderPanel(this.model);
+		const panel = renderPanel(this.cached.model);
 		panel.contentEditable = 'false';
 		return panel;
 	}
@@ -59,19 +63,20 @@ function buildWidgets(state: EditorState): DecorationSet {
 	for (const block of findPreviewBlocks(text.split('\n'), langFromName)) {
 		const key = keyFor(block);
 		try {
-			let model = modelCache.get(key);
-			if (!model) {
-				model = buildPreview({
+			let cached = modelCache.get(key);
+			if (!cached) {
+				const model = buildPreview({
 					code: block.code,
 					format: block.lang === 'cobol-free' ? 'free' : 'fixed',
 					names: block.names,
 					sample: block.sample?.text,
 					extraSample: block.extraSample,
 				});
-				modelCache.set(key, model);
+				cached = { model, signature: JSON.stringify(model) };
+				modelCache.set(key, cached);
 			}
 			used.add(key);
-			const widget = Decoration.widget({ widget: new PreviewWidget(key, model), block: true, side: 1 });
+			const widget = Decoration.widget({ widget: new PreviewWidget(cached), block: true, side: 1 });
 			ranges.push(widget.range(state.doc.line(block.closeLine + 1).to));
 		} catch (error) {
 			console.error('Mainframe Code Blocks: layout preview failed', error);
