@@ -185,13 +185,15 @@ export function parseDataItems(tokens: Token[]): { records: DataItem[]; warnings
 			continue;
 		}
 		if (header) {
-			// Only a DATA DIVISION section ends it: comment entries may hold any words.
+			// A DATA DIVISION section header ends it. Comment entries may hold
+			// any words, so one that reads like such a header ends it too.
 			if (upper(entry[1]) === 'SECTION' && SECTIONS[first]) header = false;
 			else {
-				if (!warnedHeader && head.kind === 'word' && /^(0?1|77)$/.test(head.text)) {
+				// Possibly comment text (DATE-WRITTEN. 01 JAN 2020.), so warn once and say why.
+				if (!warnedHeader && head.kind === 'word' && /^\d{1,2}$/.test(head.text) && !/^(66|88)$/.test(head.text)) {
 					warnedHeader = true;
 					warnings.push({
-						message: `Line ${head.line}: records before DATA DIVISION or a SECTION header are not shown`,
+						message: `Line ${head.line}: level ${head.text} is before DATA DIVISION or a SECTION header; entries there are not shown`,
 						line: head.line,
 					});
 				}

@@ -301,7 +301,7 @@ describe('IDENTIFICATION and ENVIRONMENT DIVISION without a DATA DIVISION header
 	it('does not read their paragraphs as data entries', () => {
 		const { records, warnings } = parse(`IDENTIFICATION DIVISION.
 PROGRAM-ID. P.
-AUTHOR. JOE BLOGGS. 12 MONKEYS INC.
+AUTHOR. JOE BLOGGS. MONKEY WORKS INC.
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
 SOURCE-COMPUTER. IBM-370.
@@ -327,7 +327,51 @@ PROGRAM-ID. P.
   05 A PIC X.`);
 		expect(records).toEqual([]);
 		expect(warnings).toEqual([
-			{ message: 'Line 3: records before DATA DIVISION or a SECTION header are not shown', line: 3 },
+			{ message: 'Line 3: level 01 is before DATA DIVISION or a SECTION header; entries there are not shown', line: 3 },
+		]);
+	});
+});
+
+describe('review fixes (header divisions)', () => {
+	it('warns for any level number there, not only 01', () => {
+		const { records, warnings } = parse(`ID DIVISION.
+PROGRAM-ID. P.
+05 A PIC X.`);
+		expect(records).toEqual([]);
+		expect(warnings[0]?.message).toContain('level 05 is before DATA DIVISION');
+	});
+
+	it('ends at LOCAL-STORAGE or FILE SECTION, in any case, keeping 77 levels', () => {
+		const ls = parse(`identification division.
+program-id. p.
+environment division.
+input-output section.
+file-control.
+    select f assign to x.
+local-storage section.
+77 counter pic 9.`);
+		expect(ls.warnings).toEqual([]);
+		expect(names(ls.records)).toEqual(['COUNTER']);
+		const fs = parse(`ID DIVISION.
+PROGRAM-ID. P.
+FILE SECTION.
+FD F.
+01 REC PIC X(80).`);
+		expect(fs.warnings).toEqual([]);
+		expect(names(fs.records)).toEqual(['REC']);
+	});
+});
+
+describe('header divisions: comment entries that start with a number', () => {
+	it('warns once, naming the level-like word, rather than dropping silently', () => {
+		const { records, warnings } = parse(`IDENTIFICATION DIVISION.
+PROGRAM-ID. P.
+DATE-WRITTEN. 01 JANUARY 2020.
+WORKING-STORAGE SECTION.
+01 R PIC X.`);
+		expect(names(records)).toEqual(['R']);
+		expect(warnings).toEqual([
+			{ message: 'Line 3: level 01 is before DATA DIVISION or a SECTION header; entries there are not shown', line: 3 },
 		]);
 	});
 });
