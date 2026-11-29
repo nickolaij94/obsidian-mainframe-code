@@ -106,6 +106,27 @@ function stripExec(tokens: Token[], warnings: Warning[]): Token[] {
 	return out;
 }
 
+/** Listing-control statements, which may stand anywhere, with or without a period. */
+const LISTING_WORDS = new Set(['EJECT', 'SKIP1', 'SKIP2', 'SKIP3', 'TITLE']);
+
+/**
+ * Removes EJECT, SKIP1/2/3 and TITLE 'literal', each with its own optional
+ * period. Left in, one without a period would merge into the next entry.
+ */
+function stripListingControl(tokens: Token[]): Token[] {
+	const out: Token[] = [];
+	for (let i = 0; i < tokens.length; i++) {
+		const u = upper(tokens[i]);
+		if (!LISTING_WORDS.has(u)) {
+			out.push(tokens[i]!);
+			continue;
+		}
+		if (u === 'TITLE' && tokens[i + 1]?.kind === 'literal') i++;
+		if (tokens[i + 1]?.kind === 'period') i++;
+	}
+	return out;
+}
+
 /** Splits into period-terminated entries (period tokens dropped). */
 function splitEntries(tokens: Token[]): Token[][] {
 	const entries: Token[][] = [];
@@ -129,7 +150,7 @@ function isDivision(entry: Token[], name: string): boolean {
 export function parseDataItems(tokens: Token[]): { records: DataItem[]; warnings: Warning[] } {
 	const records: DataItem[] = [];
 	const warnings: Warning[] = [];
-	const entries = splitEntries(stripExec(tokens, warnings));
+	const entries = splitEntries(stripListingControl(stripExec(tokens, warnings)));
 
 	const dataAt = entries.findIndex((e) => isDivision(e, 'DATA'));
 	const start = dataAt < 0 ? 0 : dataAt + 1;

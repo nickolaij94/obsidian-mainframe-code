@@ -225,3 +225,47 @@ describe('final review fixes (parse)', () => {
 		expect(parse('01 R PIC S9(3) SIGN IS LEADING SEPARATE CHARACTER.').warnings).toEqual([]);
 	});
 });
+
+describe('compiler-directing statements (EJECT, SKIPn, TITLE)', () => {
+	it('drops them with or without a period, keeping the next item', () => {
+		const { records, warnings } = parse(`01 R.
+  EJECT
+  05 A PIC X.
+  SKIP1
+  05 B PIC X.
+  SKIP2.
+  05 C PIC X.
+  skip3
+  05 D PIC X.
+  TITLE 'REPORT LAYOUTS'
+  05 E PIC X.
+  TITLE "MORE".
+  05 F PIC X.
+  EJECT.
+  05 G PIC X.`);
+		expect(warnings).toEqual([]);
+		expect(names(records[0]!.children)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+	});
+
+	it('drops them between records and before the DATA DIVISION', () => {
+		const { records, warnings } = parse(`IDENTIFICATION DIVISION.
+PROGRAM-ID. P.
+EJECT
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+TITLE 'WS'
+01 R1 PIC X.
+SKIP3
+01 R2 PIC X.`);
+		expect(warnings).toEqual([]);
+		expect(names(records)).toEqual(['R1', 'R2']);
+	});
+
+	it('leaves the words alone inside literals and longer names', () => {
+		const { records } = parse(`01 R.
+  05 TITLE-TEXT PIC X(5) VALUE 'EJECT'.
+  05 SKIP1-FLAG PIC X.`);
+		expect(names(records[0]!.children)).toEqual(['TITLE-TEXT', 'SKIP1-FLAG']);
+		expect(records[0]!.children[0]!.value).toMatchObject({ text: 'EJECT' });
+	});
+});
