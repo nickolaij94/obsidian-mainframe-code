@@ -296,3 +296,38 @@ describe('review fixes (listing control)', () => {
 		expect(names(records[0]!.children)).toEqual(['A', 'B']);
 	});
 });
+
+describe('IDENTIFICATION and ENVIRONMENT DIVISION without a DATA DIVISION header', () => {
+	it('does not read their paragraphs as data entries', () => {
+		const { records, warnings } = parse(`IDENTIFICATION DIVISION.
+PROGRAM-ID. P.
+AUTHOR. JOE BLOGGS. 12 MONKEYS INC.
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+SOURCE-COMPUTER. IBM-370.
+WORKING-STORAGE SECTION.
+01 R PIC X.`);
+		expect(warnings).toEqual([]);
+		expect(names(records)).toEqual(['R']);
+	});
+
+	it('accepts ID DIVISION and a section with no ENVIRONMENT DIVISION', () => {
+		const { records, warnings } = parse(`ID DIVISION.
+PROGRAM-ID. P.
+LINKAGE SECTION.
+01 L PIC X.`);
+		expect(warnings).toEqual([]);
+		expect(names(records)).toEqual(['L']);
+	});
+
+	it('warns once when records follow without a section header', () => {
+		const { records, warnings } = parse(`IDENTIFICATION DIVISION.
+PROGRAM-ID. P.
+01 R.
+  05 A PIC X.`);
+		expect(records).toEqual([]);
+		expect(warnings).toEqual([
+			{ message: 'Line 3: records before DATA DIVISION or a SECTION header are not shown', line: 3 },
+		]);
+	});
+});

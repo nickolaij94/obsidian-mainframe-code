@@ -72,6 +72,9 @@ const IGNORED = new Set([
 	'RIGHT',
 ]);
 
+/** Divisions before the DATA DIVISION, whose entries are never data items. */
+const HEADER_DIVISIONS = new Set(['IDENTIFICATION', 'ID', 'ENVIRONMENT']);
+
 /** Listing-control statements: each alone on its line, with or without a period. */
 const LISTING_WORDS = new Set(['EJECT', 'SKIP1', 'SKIP2', 'SKIP3', 'TITLE']);
 
@@ -166,12 +169,35 @@ export function parseDataItems(tokens: Token[]): { records: DataItem[]; warnings
 	// null means a section whose entries are not data items (REPORT, SCREEN, ...).
 	let section: Section | null = 'none';
 	let stack: DataItem[] = [];
+	// Inside IDENTIFICATION or ENVIRONMENT DIVISION (a snippet with no DATA
+	// DIVISION header): paragraphs and free-form comment entries, not data.
+	let header = false;
+	let warnedHeader = false;
 
 	for (const entry of entries.slice(start)) {
 		const head = entry[0];
 		if (!head) continue;
 		if (isDivision(entry, 'PROCEDURE')) break;
 		const first = upper(entry[0]);
+
+		if (upper(entry[1]) === 'DIVISION' && HEADER_DIVISIONS.has(first)) {
+			header = true;
+			continue;
+		}
+		if (header) {
+			// Only a DATA DIVISION section ends it: comment entries may hold any words.
+			if (upper(entry[1]) === 'SECTION' && SECTIONS[first]) header = false;
+			else {
+				if (!warnedHeader && head.kind === 'word' && /^(0?1|77)$/.test(head.text)) {
+					warnedHeader = true;
+					warnings.push({
+						message: `Line ${head.line}: records before DATA DIVISION or a SECTION header are not shown`,
+						line: head.line,
+					});
+				}
+				continue;
+			}
+		}
 
 		if (entry.length >= 2 && upper(entry[1]) === 'SECTION') {
 			section = SECTIONS[first] ?? null;
