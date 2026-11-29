@@ -68,11 +68,11 @@ const IGNORED = new Set([
 	'CHARACTER',
 	'GLOBAL',
 	'EXTERNAL',
-	'SYNC',
-	'SYNCHRONIZED',
 	'LEFT',
 	'RIGHT',
 ]);
+
+const OCCURS_WORDS = new Set(['ASCENDING', 'DESCENDING', 'INDEXED', 'DEPENDING', ...CLAUSE_WORDS]);
 
 const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)$/;
 const STRING_PREFIXES = new Set(['X', 'N', 'NX', 'NC', 'Z', 'B', 'BX', 'G', 'GX']);
@@ -87,18 +87,21 @@ const SECTIONS: Record<string, Section> = {
 const upper = (t: Token | undefined) => (t && t.kind === 'word' ? t.text.toUpperCase() : '');
 
 /** Removes EXEC ... END-EXEC spans. */
-function stripExec(tokens: Token[]): Token[] {
+function stripExec(tokens: Token[], warnings: Warning[]): Token[] {
 	const out: Token[] = [];
-	let inExec = false;
+	let inExec: Token | undefined;
 	for (const t of tokens) {
 		const u = upper(t);
 		if (inExec) {
-			if (u === 'END-EXEC') inExec = false;
+			if (u === 'END-EXEC') inExec = undefined;
 		} else if (u === 'EXEC' || u === 'EXECUTE') {
-			inExec = true;
+			inExec = t;
 		} else {
 			out.push(t);
 		}
+	}
+	if (inExec) {
+		warnings.push({ message: 'EXEC without END-EXEC; rest of block skipped', line: inExec.line });
 	}
 	return out;
 }
@@ -126,7 +129,7 @@ function isDivision(entry: Token[], name: string): boolean {
 export function parseDataItems(tokens: Token[]): { records: DataItem[]; warnings: Warning[] } {
 	const records: DataItem[] = [];
 	const warnings: Warning[] = [];
-	const entries = splitEntries(stripExec(tokens));
+	const entries = splitEntries(stripExec(tokens, warnings));
 
 	const dataAt = entries.findIndex((e) => isDivision(e, 'DATA'));
 	const start = dataAt < 0 ? 0 : dataAt + 1;
@@ -150,7 +153,7 @@ export function parseDataItems(tokens: Token[]): { records: DataItem[]; warnings
 			continue;
 		}
 		if (first === 'COPY') {
-			warnings.push({ message: `COPY ${upper(entry[1])} not expanded`, line: head.line });
+			warnings.push({ message: `COPY ${entry[1]?.text.toUpperCase() ?? ''} not expanded`, line: head.line });
 			continue;
 		}
 		if (head.kind !== 'word' || !/^\d{1,2}$/.test(head.text)) continue;
@@ -159,11 +162,24 @@ export function parseDataItems(tokens: Token[]): { records: DataItem[]; warnings
 
 		if (level === 1 || level === 77) stack = [];
 		else while ((stack[stack.length - 1]?.level ?? 0) >= level) stack.pop();
-		const parent = stack[stack.length - 1];
+		let parent = stack[stack.length - 1];
+		// An elementary item (with a PICTURE) cannot have subordinates.
+		if (parent?.picture) {
+			parent = undefined;
+			stack = [];
+		}
 
 		const item = parseEntry(entry, head.line, level, section, parent?.usage ?? 'display', warnings);
 		if (parent) parent.children.push(item);
-		else records.push(item); // 01, 77, or an orphan lower level in a snippet
+		else {
+			records.push(item);
+			if (level !== 1 && level !== 77) {
+				warnings.push({
+					message: `${item.name}: no enclosing 01 level; shown as its own record`,
+					line: head.line,
+				});
+			}
+		}
 		stack.push(item);
 	}
 
@@ -203,6 +219,7 @@ function parseEntry(
 		if (upper(entry[i]) === w) i++;
 	};
 
+	let sync = false;
 	while (i < entry.length) {
 		const tok = entry[i];
 		i++;
@@ -211,6 +228,10 @@ function parseEntry(
 		if (tok.kind !== 'word') {
 			warn(`unsupported clause ${tok.text}`, tok.line);
 			break;
+		}
+		if (u === 'SYNC' || u === 'SYNCHRONIZED') {
+			sync = true;
+			continue;
 		}
 		if (IGNORED.has(u)) continue;
 
@@ -267,11 +288,20 @@ function parseEntry(
 			}
 			item.occurs = max;
 			skipWord('TIMES');
-			if (upper(entry[i]) === 'DEPENDING') {
-				i++;
-				skipWord('ON');
-				i++; // the controlling data name
-				warn(`OCCURS DEPENDING ON uses the maximum (${max})`, tok.line);
+			for (;;) {
+				const w = upper(entry[i]);
+				if (w === 'DEPENDING') {
+					i++;
+					skipWord('ON');
+					i++; // the controlling data name
+					warn(`OCCURS DEPENDING ON uses the maximum (${max})`, tok.line);
+				} else if (w === 'ASCENDING' || w === 'DESCENDING' || w === 'INDEXED') {
+					i++;
+					skipWord('KEY');
+					skipWord('BY');
+					skipWord('IS');
+					while (entry[i]?.kind === 'word' && !OCCURS_WORDS.has(upper(entry[i]))) i++;
+				} else break;
 			}
 		} else if (u === 'REDEFINES') {
 			const r = entry[i];
@@ -308,6 +338,7 @@ function parseEntry(
 			break;
 		}
 	}
+	if (sync && item.usage !== 'display') warn('SYNC ignored (no slack bytes added)', line);
 	return item;
 }
 

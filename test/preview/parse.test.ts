@@ -137,4 +137,48 @@ PROCEDURE DIVISION. MOVE 1 TO X.`,
 	it('uses section none without a DATA DIVISION header', () => {
 		expect(parse('01 R PIC X.').records[0].section).toBe('none');
 	});
+
+	it('warns on orphan lower-level items and keeps them as records', () => {
+		for (const prefix of ['', 'DATA DIVISION. WORKING-STORAGE SECTION. ']) {
+			const { records, warnings } = parse(prefix + '05 X PIC X.');
+			expect(names(records)).toEqual(['X']);
+			expect(warnings.map((w) => w.message)).toEqual([
+				'X: no enclosing 01 level; shown as its own record',
+			]);
+			const sub = parse(prefix + '01 A PIC X. 05 B PIC X.');
+			expect(names(sub.records)).toEqual(['A', 'B']);
+			expect(sub.records[0].children).toEqual([]);
+			expect(sub.warnings.map((w) => w.message)).toEqual([
+				'B: no enclosing 01 level; shown as its own record',
+			]);
+		}
+	});
+
+	it('warns when EXEC has no END-EXEC', () => {
+		const { records, warnings } = parse(['01 R PIC X.', 'EXEC SQL', '01 Z PIC X.'].join('\n'));
+		expect(names(records)).toEqual(['R']);
+		expect(warnings).toEqual([{ message: 'EXEC without END-EXEC; rest of block skipped', line: 2 }]);
+	});
+
+	it('warns that SYNC is ignored only for non-display items', () => {
+		expect(parse('01 R PIC 9(4) COMP SYNC.').warnings.map((w) => w.message)).toEqual([
+			'R: SYNC ignored (no slack bytes added)',
+		]);
+		expect(parse('01 R PIC 9(4) SYNCHRONIZED COMP.').warnings).toHaveLength(1);
+		expect(parse('01 R PIC X(4) SYNC.').warnings).toEqual([]);
+	});
+
+	it('consumes INDEXED BY and KEY clauses of OCCURS', () => {
+		const a = parse('01 R. 05 T PIC X OCCURS 5 TIMES INDEXED BY IX.');
+		expect(a.warnings).toEqual([]);
+		expect(a.records[0].children[0].occurs).toBe(5);
+		const b = parse('01 R. 05 T PIC X OCCURS 5 ASCENDING KEY IS K INDEXED BY IX IY VALUE "A".');
+		expect(b.warnings).toEqual([]);
+		expect(b.records[0].children[0].occurs).toBe(5);
+		expect(b.records[0].children[0].value).toEqual({ kind: 'literal', text: 'A' });
+	});
+
+	it('names a literal COPY target', () => {
+		expect(parse("COPY 'AB'.").warnings.map((w) => w.message)).toEqual(['COPY AB not expanded']);
+	});
 });
