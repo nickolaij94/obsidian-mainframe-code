@@ -17,6 +17,7 @@ Paste a COBOL program or a JCL job into a note and it looks the way it does in I
   - JCL: after columns 2, 10, 16, 71 and 72 (`//`, name field, continuation limit, continuation column).
 - **Column ruler.** An optional ISPF `COLS`-style ruler (`----+----1----+----2…`) above fixed-format blocks. See [Column ruler](#column-ruler).
 - **Layout preview.** Printed report lines under a COBOL block, built from its data definitions, without compiling anything. See [Layout preview](#layout-preview).
+- **Clean pasting.** Code copied from an editor, IDE or terminal pastes into a `cobol` or `jcl` block as plain text: no blank line between lines, no non-breaking spaces. Blocks in callouts, blockquotes and lists still use Obsidian's own paste (use *Paste as plain text* there).
 - **COBOL highlighting**, the same in every view:
   - keywords, built-ins, figurative constants, numbers, strings;
   - sequence numbers (cols 1–6) and the identification area (cols 73–80) are dimmed;

@@ -15,9 +15,11 @@ export function pastePlainInBlocks(evt: ClipboardEvent, editor: Editor): void {
 	if (evt.defaultPrevented) return;
 	const data = evt.clipboardData;
 	// Without HTML Obsidian already pastes the plain text unchanged.
-	if (!data || !data.types.includes('text/html')) return;
+	if (!data || !Array.from(data.types).includes('text/html')) return;
 	const text = data.getData('text/plain');
 	if (!text) return;
+	// With several cursors some may sit outside a block: leave it to Obsidian.
+	if (editor.listSelections().length > 1) return;
 
 	const at = editor.getCursor('from').line;
 	const lines: string[] = [];
