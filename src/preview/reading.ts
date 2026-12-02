@@ -118,6 +118,8 @@ export function createReadingPreview(plugin: Plugin): PreviewHook {
 			next.remove();
 		}
 		pre.insertAdjacentElement('afterend', panel);
+		// Lets styles.css join the block to its panel without :has().
+		pre.addClass('mfc-has-preview');
 		// A twin cannot tell which block it follows; Live Preview re-renders
 		// the callout, panel included, when its own text changes.
 		if (!live) return;

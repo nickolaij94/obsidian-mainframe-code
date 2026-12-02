@@ -219,8 +219,12 @@ body:not(.mfc-no-fit) .markdown-source-view.mod-cm6 .cm-content .cm-line.HyperMD
 	overflow-x: auto;
 }
 
-/* Reading view: join the panel to its code block, with no gap between them. */
-.markdown-rendered pre:has(+ .mfc-preview) {
+/*
+ * Reading view: join the panel to its code block, with no gap between them.
+ * src/preview/reading.ts marks the block with .mfc-has-preview when it adds
+ * the panel: a plain class keeps style recalculation cheap.
+ */
+.markdown-rendered pre.mfc-has-preview {
 	margin-bottom: 0;
 	border-bottom-left-radius: 0;
 	border-bottom-right-radius: 0;
