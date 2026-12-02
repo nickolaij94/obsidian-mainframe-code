@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findCobolFences, findPreviewBlocks, findQuotedFence, normalizeCode, parseFence } from '../../src/preview/blocks';
+import { fenceLangAt, plainSource, findCobolFences, findPreviewBlocks, findQuotedFence, normalizeCode, parseFence } from '../../src/preview/blocks';
 
 const table: Record<string, string> = { cobol: 'cobol', cbl: 'cobol', 'cobol-free': 'cobol-free', jcl: 'jcl' };
 const langOf = (n: string): string | null => table[n.toLowerCase()] ?? null;
@@ -252,5 +252,49 @@ describe('findQuotedFence (no section info: match the whole rendered quote)', ()
 
 	it('normalizes code the way the rendered block is read', () => {
 		expect(normalizeCode('a  \r\nb\n\n')).toBe('a\nb');
+	});
+});
+
+describe('fenceLangAt (is the cursor inside a code block?)', () => {
+	const note = ['text', '```cobol', '01 A PIC X.', '```', 'between', '~~~~ jcl title', '//A JOB', '~~~~', '```cbl'];
+
+	it('names the block whose body holds the line', () => {
+		expect(fenceLangAt(note, 2)).toBe('cobol');
+		expect(fenceLangAt(note, 6)).toBe('jcl');
+	});
+
+	it('gives null on fences and outside blocks', () => {
+		for (const line of [0, 1, 3, 4, 5, 7]) expect(fenceLangAt(note, line)).toBeNull();
+	});
+
+	it('treats an unclosed block as running to the end of the note', () => {
+		expect(fenceLangAt([...note, '', '01 B PIC X.'], 10)).toBe('cbl');
+		expect(fenceLangAt([...note, ''], 9)).toBe('cbl');
+	});
+
+	it('needs a matching closing fence, like Markdown', () => {
+		const lines = ['````cobol', '```', '01 A PIC X.', '````', 'after'];
+		expect(fenceLangAt(lines, 2)).toBe('cobol');
+		expect(fenceLangAt(lines, 4)).toBeNull();
+	});
+
+	it('ignores fences inside other code blocks and quoted blocks', () => {
+		expect(fenceLangAt(['```markdown', '```cobol', 'x', '```', 'y'], 2)).toBe('markdown');
+		expect(fenceLangAt(['> ```cobol', '> 01 A PIC X.', '> ```'], 1)).toBeNull();
+	});
+
+	it('handles CRLF lines', () => {
+		expect(fenceLangAt(['```cobol\r', '01 A\r', '```\r'], 1)).toBe('cobol');
+	});
+});
+
+describe('plainSource (text pasted into a block)', () => {
+	it('uses LF and plain spaces', () => {
+		const nbsp = String.fromCharCode(0xa0);
+		expect(plainSource(`${nbsp}${nbsp}01${nbsp}A.\r\n05 B.\r05 C.`)).toBe('  01 A.\n05 B.\n05 C.');
+	});
+
+	it('leaves other text alone, including 00a0', () => {
+		expect(plainSource("01 R PIC X VALUE '00a0'.")).toBe("01 R PIC X VALUE '00a0'.");
 	});
 });

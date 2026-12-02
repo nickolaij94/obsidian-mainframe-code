@@ -141,6 +141,44 @@ function scanFences(rawLines: string[]): Fenced[] {
 	return out;
 }
 
+const NBSP = String.fromCharCode(0xa0);
+
+/**
+ * Pasted text as source code: LF line ends, and plain spaces for
+ * non-breaking ones, which source never needs and which break columns.
+ */
+export function plainSource(text: string): string {
+	return text.replace(/\r\n?/g, '\n').split(NBSP).join(' ');
+}
+
+/** Whether `line` closes a fence opened with `marker` (up to three spaces of indent). */
+function closesFence(line: string, marker: string): boolean {
+	const t = line.trimEnd().replace(/^ {0,3}/, '');
+	return t.length >= marker.length && [...t].every((c) => c === marker[0]);
+}
+
+/**
+ * Language name of the top-level fenced code block whose body holds line
+ * `at` (0-based), or null on a fence line, outside a block, or in a quoted
+ * block. An unclosed block runs to the end of the note, as in Markdown.
+ */
+export function fenceLangAt(rawLines: string[], at: number): string | null {
+	let open: FenceInfo | null = null;
+	for (let i = 0; i <= at && i < rawLines.length; i++) {
+		const line = rawLines[i]!.replace(/\r$/, '');
+		if (open) {
+			if (closesFence(line, open.marker)) {
+				if (i === at) return null;
+				open = null;
+			} else if (i === at) return open.lang;
+		} else {
+			open = parseFence(line);
+			if (open && i === at) return null;
+		}
+	}
+	return null;
+}
+
 /** First line of the quote holding line `i`. */
 function quoteStart(lines: string[], i: number): number {
 	let start = i;

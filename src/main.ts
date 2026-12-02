@@ -5,6 +5,7 @@ import { clearFitCache, setMinFitPx } from './guides/fit';
 import { createRulerField } from './guides/ruler';
 import { createReadingViewGuides } from './guides/reading';
 import { configureLanguages } from './languages';
+import { pastePlainInBlocks } from './paste';
 import { createPreviewField } from './preview/editor';
 import { createReadingPreview } from './preview/reading';
 import { DEFAULT_SETTINGS, MainframeCodeSettingTab, type MainframeCodeSettings, sanitizeSettings } from './settings';
@@ -25,6 +26,8 @@ export default class MainframeCodePlugin extends Plugin {
 		this.registerEditorExtension(this.editorExtensions);
 		// A theme or font change can change the code font's character width.
 		this.registerEvent(this.app.workspace.on('css-change', clearFitCache));
+		// Rich-text pastes would add blank lines and non-breaking spaces to COBOL/JCL.
+		this.registerEvent(this.app.workspace.on('editor-paste', pastePlainInBlocks));
 
 		this.addSettingTab(new MainframeCodeSettingTab(this.app, this));
 	}
