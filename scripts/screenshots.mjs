@@ -6,33 +6,46 @@ import { join } from 'node:path';
 const outDir = process.argv[2];
 mkdirSync(outDir, { recursive: true });
 
-const targets = await (await fetch('http://127.0.0.1:9222/json')).json();
-const page = targets.find((t) => t.type === 'page' && t.url.startsWith('app://obsidian.md'));
-if (!page) throw new Error('No Obsidian page target');
+// Only the dev vault's window: other vaults may be open in the same Obsidian.
+const DEV_VAULT = 'plugin-dev-vault';
 
-const ws = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
-let nextId = 1;
-const pending = new Map();
-ws.onmessage = (ev) => {
-	const msg = JSON.parse(ev.data);
-	if (msg.id && pending.has(msg.id)) {
-		const { resolve, reject } = pending.get(msg.id);
-		pending.delete(msg.id);
-		msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result);
-	}
-};
-const send = (method, params = {}) =>
-	new Promise((resolve, reject) => {
-		const id = nextId++;
-		pending.set(id, { resolve, reject });
-		ws.send(JSON.stringify({ id, method, params }));
-	});
-const evaluate = async (expression) => {
-	const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-	if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
-	return r.result.value;
-};
+async function connect(url) {
+	const ws = new WebSocket(url);
+	await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+	let nextId = 1;
+	const pending = new Map();
+	ws.onmessage = (ev) => {
+		const msg = JSON.parse(ev.data);
+		if (msg.id && pending.has(msg.id)) {
+			const { resolve, reject } = pending.get(msg.id);
+			pending.delete(msg.id);
+			msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result);
+		}
+	};
+	const send = (method, params = {}) =>
+		new Promise((resolve, reject) => {
+			const id = nextId++;
+			pending.set(id, { resolve, reject });
+			ws.send(JSON.stringify({ id, method, params }));
+		});
+	const evaluate = async (expression) => {
+		const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+		if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+		return r.result.value;
+	};
+	return { ws, send, evaluate };
+}
+
+const targets = await (await fetch('http://127.0.0.1:9222/json')).json();
+let conn;
+for (const t of targets.filter((t) => t.type === 'page' && t.url.startsWith('app://obsidian.md'))) {
+	const c = await connect(t.webSocketDebuggerUrl);
+	const name = await c.evaluate(`typeof app === 'undefined' ? null : app.vault.getName()`).catch(() => null);
+	if (name === DEV_VAULT) { conn = c; break; }
+	c.ws.close();
+}
+if (!conn) throw new Error(`No Obsidian window with the ${DEV_VAULT} vault open`);
+const { ws, send, evaluate } = conn;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function setSize(width, height) {
@@ -88,6 +101,32 @@ async function blockRect(mode, index = 0) {
 	})()`);
 }
 
+/**
+ * Bounding box (CSS px) in Reading view from the code block containing `first` to the preview panel
+ * after the block containing `last`. Reading view draws long notes lazily, so it scrolls until both show.
+ */
+async function panelRect(first, last = first) {
+	return evaluate(`(async () => {
+		const wait = (ms) => new Promise(r => setTimeout(r, ms));
+		const root = app.workspace.activeLeaf.view.containerEl.querySelector('.markdown-reading-view');
+		const scroller = root.querySelector('.markdown-preview-view');
+		const find = (text) => [...root.querySelectorAll('pre')].find((p) => p.textContent.includes(text));
+		scroller.scrollTop = 0;
+		await wait(400);
+		for (let i = 0; i < 60 && !(find(${JSON.stringify(first)}) && find(${JSON.stringify(last)})); i++) {
+			scroller.scrollTop += 400;
+			await wait(150);
+		}
+		const start = find(${JSON.stringify(first)}), end = find(${JSON.stringify(last)});
+		start.scrollIntoView({ block: 'start' });
+		await wait(800);
+		const panel = [...root.querySelectorAll('.mfc-preview')].find(
+			(p) => end.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING);
+		const a = start.getBoundingClientRect(), b = panel.getBoundingClientRect();
+		return { x: Math.min(a.left, b.left), y: a.top, w: Math.max(a.right, b.right) - Math.min(a.left, b.left), h: b.bottom - a.top };
+	})()`);
+}
+
 async function shot(name, rect, pad = 12) {
 	const clip = { x: Math.max(0, rect.x - pad), y: Math.max(0, rect.y - pad), width: rect.w + 2 * pad, height: rect.h + 2 * pad, scale: 1 };
 	const { data } = await send('Page.captureScreenshot', { format: 'png', clip });
@@ -128,6 +167,15 @@ if (want('narrow')) {
 	await setSize(620, 1000);
 	await open('Samples/COBOL sample.md', 'live');
 	await shot('narrow-shrink-to-fit.png', await blockRect('live'), 4);
+	await setSize(1280, 1000);
+}
+// SORT preview: blocks in Samples/SORT preview.md, found by their text.
+if (want('sort') || want('sort-outfil') || want('sort-errors')) {
+	await setSize(1280, 2400);
+	await open('Samples/SORT preview.md', 'reading');
+	if (want('sort')) await shot('sort-preview.png', await panelRect('SMITH     JOHN', 'SORTJOB'));
+	if (want('sort-outfil')) await shot('sort-outfil.png', await panelRect('FNAMES=ACTIVE'));
+	if (want('sort-errors')) await shot('sort-errors.png', await panelRect('INCLUDE COND=(21,5,CH,GT,100)'));
 	await setSize(1280, 1000);
 }
 if (want('settings')) {

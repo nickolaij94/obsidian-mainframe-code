@@ -191,6 +191,8 @@ A panel under the JCL block shows, for every SORT step:
 - **After INREC**, when there is an INREC: the reformatted records, with the SORT keys marked there, since their positions refer to the new layout.
 - **SORTOUT** and every OUTFIL file: the output records.
 
+![A SORT job in Reading view: the panel colours the INCLUDE field and both SORT keys in the input records, strikes through the record INCLUDE leaves out, lists each record's field values in a table, then shows SORTOUT in key order](docs/screenshots/sort-preview.png)
+
 ### Where the records come from
 
 - **In-stream data:** `//SORTIN DD *` followed by the records, in the job itself. In-stream records are 80 bytes, like cards.
@@ -227,9 +229,13 @@ Things that surprise people on z/OS show up as they would there:
 - Report OUTFILs get a carriage-control character in column 1 unless you add `REMOVECC`.
 - Positions after INREC refer to the reformatted record, and every field is checked against the record length at its stage.
 
+![An OUTFIL report: the ACTIVE file gets a header, the reformatted records, a COUNT trailer and a '1' carriage-control character in column 1; OTHERS gets the record the first OUTFIL left out with SAVE](docs/screenshots/sort-outfil.png)
+
 ### Warnings
 
 When DFSORT would stop with an error, the panel shows the input, the error and no output. When a statement is valid but the preview can't run it, it says so and shows no output either: no output beats wrong output. It also notes equal keys without `OPTION EQUALS` (z/OS may order or keep them differently), unsorted MERGE input, edits that drop a minus sign, and characters with no EBCDIC byte.
+
+![Control statements with two mistakes: SORT in column 1 is read as a label, and a CH field is compared with a number. The panel shows the input, both errors and no output](docs/screenshots/sort-errors.png)
 
 ### Limits
 
