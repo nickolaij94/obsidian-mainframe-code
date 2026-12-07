@@ -1,6 +1,6 @@
 {
 	"name": "mainframe-code-blocks",
-	"version": "1.1.1",
+	"version": "1.2.0",
 	"description": "COBOL and JCL highlighting and column guides for Obsidian code blocks",
 	"main": "main.js",
 	"type": "module",
