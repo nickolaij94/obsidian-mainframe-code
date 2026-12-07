@@ -17,6 +17,7 @@ Paste a COBOL program or a JCL job into a note and it looks the way it does in I
   - JCL: after columns 2, 10, 16, 71 and 72 (`//`, name field, continuation limit, continuation column).
 - **Column ruler.** An optional ISPF `COLS`-style ruler (`----+----1----+----2…`) above fixed-format blocks. See [Column ruler](#column-ruler).
 - **Layout preview.** Printed report lines under a COBOL block, built from its data definitions, without compiling anything. See [Layout preview](#layout-preview).
+- **SORT preview.** Run a JCL job's DFSORT step over sample records: see which fields it reads, which records it keeps and what it writes. See [SORT preview](#sort-preview).
 - **Clean pasting.** Code copied from an editor, IDE or terminal pastes into a `cobol` or `jcl` block as plain text: no blank line between lines, no non-breaking spaces. Blocks in callouts, blockquotes and lists still use Obsidian's own paste (use *Paste as plain text* there).
 - **COBOL highlighting**, the same in every view:
   - keywords, built-ins, figurative constants, numbers, strings;
@@ -160,12 +161,89 @@ It is a layout preview, not a compiler or an interpreter. Nothing in the PROCEDU
 - Wide records scroll sideways inside the panel.
 - In Live Preview and Source mode the panel updates as you type. In Reading view it updates after you save the note, when only the sample block changed.
 
+## SORT preview
+
+See how a DFSORT step reads your records and what it writes, without submitting the job. Put the input records in a ` ```sortin ` block, then add `preview` to the opening fence of the ` ```jcl ` block that sorts them:
+
+````markdown
+```sortin
+SMITH     JOHN      00120Y
+adams     mary      00050Y
+JONES     PAT       0012}N
+BROWN     ALEX      00300Y
+```
+
+```jcl preview
+//STEP010  EXEC PGM=SORT
+//SORTIN   DD DSN=MY.CUSTOMER.FILE,DISP=SHR
+//SORTOUT  DD SYSOUT=*
+//SYSIN    DD *
+  INCLUDE COND=(26,1,CH,EQ,C'Y')
+  SORT FIELDS=(21,5,ZD,D,1,10,CH,A)
+/*
+```
+````
+
+A panel under the JCL block shows, for every SORT step:
+
+- **SORTIN**: the input records with a column ruler. Every field the control statements read is coloured, with a legend (`21,5,ZD,D` · SORT key 1 · columns 21–25 · zoned decimal, descending). Records that INCLUDE, OMIT, SKIPREC or STOPAFT leave out are struck through.
+- **How each record's fields read**: a table with each field's value as DFSORT sees it (`0012}` in a ZD field is −120) and whether INCLUDE or OMIT keeps the record.
+- **After INREC**, when there is an INREC: the reformatted records, with the SORT keys marked there, since their positions refer to the new layout.
+- **SORTOUT** and every OUTFIL file: the output records.
+
+### Where the records come from
+
+- **In-stream data:** `//SORTIN DD *` followed by the records, in the job itself. In-stream records are 80 bytes, like cards.
+- **A ` ```sortin ` block:** used for a SORTIN that names a dataset. The panel uses the nearest ` ```sortin ` block above the JCL block, so several jobs can share one block; a ` ```sortin ` block right after the JCL block also works. To feed a dataset its own records, name it on the fence: ` ```sortin dsn=MY.CUSTOMER.FILE `.
+- **An earlier step:** when a step reads a dataset that an earlier step in the same block wrote (`DSN=&&TEMP`), it gets that step's output.
+
+Records are fixed length. Their length is the longest line in the block, or `lrecl=` on the fence (` ```sortin lrecl=80 `), or `LRECL=` on the SORTIN DD statement. Shorter lines are padded with blanks.
+
+A ` ```jcl preview ` block with no `//` statements is read as bare control statements, handy for trying out a SORT statement:
+
+````markdown
+```jcl preview
+  SORT FIELDS=(1,10,CH,A)
+  SUM FIELDS=NONE
+```
+````
+
+### What it runs
+
+The preview follows IBM DFSORT for z/OS, in DFSORT's order: SKIPREC, INCLUDE/OMIT, STOPAFT, INREC, SORT/MERGE/COPY, SUM, OUTREC, OUTFIL.
+
+- **Statements:** `SORT`, `MERGE`, `OPTION` (`COPY`, `EQUALS`, `SKIPREC`, `STOPAFT`, `ZDPRINT`), `INCLUDE`, `OMIT`, `INREC`, `OUTREC`, `SUM`, `OUTFIL`, `END`. Columns 1–71, labels in column 1, `*` comments, continuation after a trailing comma.
+- **Formats:** `CH`, `AC`, `ZD`, `PD`, `BI`, `FI`, `FS`/`CSF`, `UFF`, `SFF`, and `SS` substring searches.
+- **Conditions:** `EQ`, `NE`, `GT`, `GE`, `LT`, `LE` against `C'…'`, `X'…'`, numbers or another field; `AND`/`OR` (`&`/`|`) with parentheses; `FORMAT=`.
+- **Reformatting:** `BUILD`, `FIELDS` and `OVERLAY` with `p,l`, `c:` columns, `C'…'`, `nX`, `nZ`, `X'…'`, `TRAN=LTOU`/`UTOL`, `SEQNUM`, edits with `EDIT=(…)` and `M11`, `LENGTH=`.
+- **SUM:** `FIELDS=NONE` and totals of `ZD`, `PD`, `BI`, `FI`, `FS` fields. An overflowing total leaves the records unsummed, as DFSORT does.
+- **OUTFIL:** `FNAMES`, `FILES`, `INCLUDE`, `OMIT`, `BUILD`/`OUTREC`/`OVERLAY`, `SAVE`, `SPLIT`, `STARTREC`, `ENDREC`, `HEADER1`, `TRAILER1` (text and `COUNT`), `NODETAIL`, `REMOVECC`.
+
+Things that surprise people on z/OS show up as they would there:
+
+- Characters sort in **EBCDIC** order (code page 037): blank, punctuation, lowercase, uppercase, then digits.
+- ZD fields read the digit half of each byte: `0012}` is −120 and a typed `-12` is just 12.
+- A statement starting in column 1 is read as a label, and text past column 71 is ignored.
+- Report OUTFILs get a carriage-control character in column 1 unless you add `REMOVECC`.
+- Positions after INREC refer to the reformatted record, and every field is checked against the record length at its stage.
+
+### Warnings
+
+When DFSORT would stop with an error, the panel shows the input, the error and no output. When a statement is valid but the preview can't run it, it says so and shows no output either: no output beats wrong output. It also notes equal keys without `OPTION EQUALS` (z/OS may order or keep them differently), unsorted MERGE input, edits that drop a minus sign, and characters with no EBCDIC byte.
+
+### Limits
+
+- Not supported: variable-length records (`RECFM=VB`), `IFTHEN`, `JOINKEYS`, `ALTSEQ`, `SIGNS=`, `TO=` conversions, edit masks other than `M11`, date and time formats, `HEADER2`/`SECTIONS`, ICETOOL, and control statements in a dataset (`//SYSIN DD DSN=…`).
+- Symbols (`&HLQ`) and procedures aren't expanded; `EXEC SORT` and `EXEC ICEMAN` count as SORT steps.
+- Up to 2,000 input records per step; blocks over 5,000 lines show "too large to preview".
+- The same views and update rules as the layout preview apply: panels in all three views, also in callouts and blockquotes, not in lists.
+
 ## Privacy and security
 
 Community plugins run with the same access as Obsidian itself, so it's worth knowing what this one does:
 
 - **No network access.** The plugin makes no network requests and has no telemetry, analytics or accounts.
-- **Reads only what it draws.** It works on the text of `cobol` and `jcl` code blocks as Obsidian displays them. For a `preview` block it also reads the note the block is in, to find the `cobol-sample` block that follows, and listens for changes to that note so the panel stays current. It doesn't read other notes, scan your vault or touch files outside it.
+- **Reads only what it draws.** It works on the text of `cobol` and `jcl` code blocks as Obsidian displays them. For a `preview` block it also reads the note the block is in, to find the `cobol-sample` or `sortin` blocks that go with it, and listens for changes to that note so the panel stays current. It doesn't read other notes, scan your vault or touch files outside it.
 - **Stores only its settings**, in the plugin's own `data.json` inside your vault. The file is checked on load: unknown or invalid values are ignored and fall back to defaults.
 - **No Node or Electron APIs**, only standard browser features, which is also why it works on mobile.
 - **No HTML built from strings.** Code text is always inserted as plain text, so a code block can't inject markup or scripts.
@@ -194,7 +272,7 @@ npm install
 npm run dev     # watch build: rewrites main.js on save
 npm run build   # type-check + production build
 npm run lint
-npm test        # Vitest unit tests for the layout preview engine
+npm test        # Vitest unit tests for the layout and SORT preview engines
 ```
 
 How it works:
@@ -203,7 +281,7 @@ How it works:
   - Reading view: a post-processor re-renders the block as spans (`src/render-block.ts`) and keeps it that way when Obsidian's own Prism pass redraws it.
   - Editor: a CodeMirror view plugin (`src/guides/editor.ts`) adds the same classes as decorations.
 - COBOL tokens come from the classic CodeMirror COBOL mode (`@codemirror/legacy-modes`, MIT), the same one Obsidian's editor uses, run one line at a time. JCL has its own highlighter (`src/jcl/highlighter.ts`).
-- The layout preview engine (`src/preview/`) is plain TypeScript with no Obsidian or CodeMirror imports, so it is unit tested. Thin adapters draw its panel in Reading view and in the editor.
+- The layout preview engine (`src/preview/`) and the SORT preview engine (`src/sort/`) are plain TypeScript with no Obsidian or CodeMirror imports, so they are unit tested. Thin adapters draw their panels in Reading view and in the editor.
 - Guides are 1px background images at `Nch` (`styles.css`).
 
 ## License

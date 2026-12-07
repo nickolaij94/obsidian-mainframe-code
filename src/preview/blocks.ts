@@ -1,3 +1,5 @@
+import type { SortInputBlock } from '../sort/model';
+
 export interface FenceInfo {
 	lang: string;
 	preview: boolean;
@@ -12,16 +14,26 @@ export interface PreviewBlock {
 	/** 0-based. */
 	fenceLine: number;
 	closeLine: number;
-	lang: 'cobol' | 'cobol-free';
+	lang: PreviewLang;
 	names?: string[];
 	code: string;
 	sample?: { fenceLine: number; closeLine: number; text: string };
+	/** JCL blocks: the `sortin` blocks that can feed the job, nearest first. */
+	inputs?: SortInputBlock[];
 	extraSample: boolean;
 	/** Inside a blockquote or callout (`> ` lines); `code` has the markers stripped. */
 	quoted: boolean;
 	/** Inside a callout (`> [!type]`), which Live Preview draws as a rendered widget. */
 	callout: boolean;
 }
+
+/** Languages whose blocks can have a preview panel: COBOL layouts and JCL SORT steps. */
+export type PreviewLang = 'cobol' | 'cobol-free' | 'jcl';
+
+const isPreviewLang = (lang: string | null): lang is PreviewLang => lang === 'cobol' || lang === 'cobol-free' || lang === 'jcl';
+
+/** Fence name of a block of SORT input records. */
+export const SORT_INPUT_LANG = 'sortin';
 
 export function parseFence(line: string): FenceInfo | null {
 	const m = /^(`{3,}|~{3,})\s*(\S*)(.*)$/.exec(line.replace(/\r$/, ''));
@@ -58,8 +70,8 @@ interface Fenced {
 	callout: boolean;
 }
 
-/** A COBOL code block, with or without `preview`. */
-export interface CobolFence {
+/** A COBOL or JCL code block, with or without `preview`. */
+export interface CodeFence {
 	fenceLine: number;
 	closeLine: number;
 	code: string;
@@ -201,7 +213,7 @@ export const normalizeCode = (text: string) =>
 		.join('\n')
 		.replace(/\n+$/, '');
 
-const toCobolFence = (f: Fenced): CobolFence => ({
+const toCodeFence = (f: Fenced): CodeFence => ({
 	fenceLine: f.fenceLine,
 	closeLine: f.closeLine,
 	code: f.text,
@@ -222,7 +234,7 @@ export interface RenderedQuote {
 }
 
 /**
- * The note's COBOL block shown at `rendered.index` of a rendered quote, when
+ * The note's COBOL or JCL block shown at `rendered.index` of a rendered quote, when
  * Obsidian does not say where the quote is (Live Preview callouts). The
  * quote must hold the same code blocks, in the same order; the callout's
  * type and title break ties. If several quotes still fit, it answers only
@@ -233,7 +245,7 @@ export function findQuotedFence(
 	lines: string[],
 	langOf: (name: string) => string | null,
 	rendered: RenderedQuote,
-): CobolFence | undefined {
+): CodeFence | undefined {
 	const groups = new Map<number, Fenced[]>();
 	for (const f of scanFences(lines)) {
 		if (f.quoteStart < 0) continue;
@@ -247,18 +259,18 @@ export function findQuotedFence(
 		if (group.some((f, k) => normalizeCode(f.text) !== rendered.codes[k])) continue;
 		const fence = group[rendered.index];
 		const lang = fence ? langOf(fence.info.lang) : null;
-		if (fence && (lang === 'cobol' || lang === 'cobol-free')) candidates.push({ fence, start });
+		if (fence && isPreviewLang(lang)) candidates.push({ fence, start });
 	}
 	if (candidates.length === 0) return undefined;
 
 	const blocks = findPreviewBlocks(lines, langOf);
 	const panelOf = (f: Fenced) => {
 		const b = f.info.preview ? blocks.find((x) => x.fenceLine === f.fenceLine) : undefined;
-		return b ? JSON.stringify([b.lang, b.names, b.code, b.sample?.text, b.extraSample]) : '';
+		return b ? JSON.stringify([b.lang, b.names, b.code, b.sample?.text, b.extraSample, b.inputs]) : '';
 	};
-	const pick = (list: typeof candidates): CobolFence | undefined => {
+	const pick = (list: typeof candidates): CodeFence | undefined => {
 		if (list.length === 0 || list.some((c) => panelOf(c.fence) !== panelOf(list[0]!.fence))) return undefined;
-		const fence = toCobolFence(list[0]!.fence);
+		const fence = toCodeFence(list[0]!.fence);
 		if (list.length > 1) fence.twins = true;
 		return fence;
 	};
@@ -275,23 +287,38 @@ export function findQuotedFence(
 	return pick(candidates) ?? pick(candidates.filter((c) => headerFits(c.start)));
 }
 
-/** Every COBOL block in the note, to match rendered blocks against. */
-export function findCobolFences(lines: string[], langOf: (name: string) => string | null): CobolFence[] {
+/** Every COBOL and JCL block in the note, to match rendered blocks against. */
+export function findCodeFences(lines: string[], langOf: (name: string) => string | null): CodeFence[] {
 	return scanFences(lines)
-		.filter((f) => {
-			const lang = langOf(f.info.lang);
-			return lang === 'cobol' || lang === 'cobol-free';
-		})
-		.map(toCobolFence);
+		.filter((f) => isPreviewLang(langOf(f.info.lang)))
+		.map(toCodeFence);
 }
+
+/** A `sortin` fence's block, with `dsn=`, `lrecl=` and `recfm=` from its fence. */
+function sortInput(f: Fenced): SortInputBlock {
+	const input: SortInputBlock = { text: f.text };
+	for (const w of f.info.words) {
+		const m = /^(dsn|lrecl|recfm)=(.+)$/.exec(w);
+		if (!m) continue;
+		if (m[1] === 'dsn') input.dsn = m[2]!.toUpperCase();
+		else if (m[1] === 'recfm') input.recfm = m[2]!.toUpperCase();
+		else if (/^\d{1,5}$/.test(m[2]!) && Number(m[2]) > 0) input.lrecl = Number(m[2]);
+	}
+	return input;
+}
+
+const isSortInput = (f: Fenced | undefined) => f?.info.lang.toLowerCase() === SORT_INPUT_LANG;
 
 export function findPreviewBlocks(lines: string[], langOf: (name: string) => string | null): PreviewBlock[] {
 	const fences = scanFences(lines);
 	const blocks: PreviewBlock[] = [];
+	/** `sortin` blocks seen so far, nearest last. */
+	const sortInputs: SortInputBlock[] = [];
 	fences.forEach((f, idx) => {
+		if (isSortInput(f)) sortInputs.push(sortInput(f));
 		if (!f.info.preview) return;
 		const lang = langOf(f.info.lang);
-		if (lang !== 'cobol' && lang !== 'cobol-free') return;
+		if (!isPreviewLang(lang)) return;
 		const block: PreviewBlock = {
 			fenceLine: f.fenceLine,
 			closeLine: f.closeLine,
@@ -301,6 +328,14 @@ export function findPreviewBlocks(lines: string[], langOf: (name: string) => str
 			quoted: f.depth > 0,
 			callout: f.callout,
 		};
+		if (lang === 'jcl') {
+			// Every sortin block above, nearest first; then one right after.
+			block.inputs = [...sortInputs].reverse();
+			const next = fences[idx + 1];
+			if (isSortInput(next)) block.inputs.push(sortInput(next!));
+			blocks.push(block);
+			return;
+		}
 		if (f.info.names) block.names = f.info.names;
 		const next = fences[idx + 1];
 		if (next && next.info.lang.toLowerCase() === 'cobol-sample') {

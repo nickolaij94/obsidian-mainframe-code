@@ -24,7 +24,7 @@ export const createReadingViewGuides = (preview: ReturnType<typeof createReading
 		const s = rulerOn() ? null : sectionLines();
 		if (rulerWanted(lang, s ? (s.lines[s.lineStart] ?? null) : null, rulerOn())) addReadingRuler(pre);
 		ctx.addChild(new CodeBlockChild(pre, code, lang));
-		if (lang === 'cobol' || lang === 'cobol-free') preview(ctx, pre, sectionLines());
+		preview(ctx, pre, sectionLines());
 	});
 };
 

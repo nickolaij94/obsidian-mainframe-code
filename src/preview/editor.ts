@@ -3,17 +3,17 @@ import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemir
 import { editorLivePreviewField } from 'obsidian';
 import { langFromName } from '../languages';
 import { findPreviewBlocks, type PreviewBlock } from './blocks';
-import { buildPreview, type PreviewModel } from './model';
+import { modelFor, type PanelModel } from './build';
 import { renderPanel } from './panel';
 
 /**
- * Live Preview / Source mode: a layout panel under every ` ```cobol preview `
- * block, as a block widget after the closing fence. Block decorations must
+ * Live Preview / Source mode: a panel under every ` ```cobol preview ` and
+ * ` ```jcl preview ` block, as a block widget after the closing fence. Block decorations must
  * come from a StateField, not a ViewPlugin.
  */
 
 interface CachedModel {
-	model: PreviewModel;
+	model: PanelModel;
 	/** JSON of the model: equal signatures mean an identical panel. */
 	signature: string;
 }
@@ -57,6 +57,7 @@ function keyFor(block: PreviewBlock): string {
 		block.code,
 		block.sample?.text ?? '',
 		block.extraSample ? 'extra' : '',
+		block.inputs ? JSON.stringify(block.inputs) : '',
 	].join('\0');
 }
 
@@ -78,13 +79,7 @@ function buildWidgets(state: EditorState): DecorationSet {
 		try {
 			let cached = modelCache.get(key);
 			if (!cached) {
-				const model = buildPreview({
-					code: block.code,
-					format: block.lang === 'cobol-free' ? 'free' : 'fixed',
-					names: block.names,
-					sample: block.sample?.text,
-					extraSample: block.extraSample,
-				});
+				const model = modelFor(block);
 				cached = { model, signature: JSON.stringify(model) };
 				modelCache.set(key, cached);
 			}
