@@ -72,7 +72,7 @@ Obsidian renders code blocks with two engines, and the plugin hooks both:
 
 - Use a **separate dev vault**, never a real one. Link or clone the repo into `<dev vault>/.obsidian/plugins/mainframe-code-blocks/` and install the Hot-Reload plugin so rebuilds load at once. If that folder is a link to the repo, don't delete or recreate it as if it were a copy.
 - Useful sample notes: plain COBOL and JCL; column-ruler lines; aliases (`cbl`, `cobol-free`); a code block inside a callout; COBOL indicators (`*`, `/`, `-`, `D`, a continued literal); typical JCL jobs (IEFBR14, IDCAMS, SORT, compile/link).
-- Agents can't see Obsidian. Ask the user for screenshots, or use `scripts/screenshots.mjs`, which drives a running Obsidian started with `--remote-debugging-port=9222`. The window must be visible (not minimized) or Reading view won't render. Only start Obsidian with that flag for screenshots.
+- Agents can't see Obsidian. Ask the user for screenshots, or use `scripts/screenshots.mjs`, which drives a running Obsidian started with `--remote-debugging-port=9222` and uses only the window with the dev vault open. The window must be visible (not minimized) or Reading view won't render. Only start Obsidian with that flag for screenshots.
 
 ### Verifying a visible change
 
