@@ -209,7 +209,7 @@ body:not(.mfc-no-fit) .markdown-source-view.mod-cm6 .cm-content .cm-line.HyperMD
 	font-weight: bold;
 }
 
-/* Layout preview panel (Reading view) */
+/* Preview panel: COBOL record layouts and JCL SORT runs */
 .mfc-preview {
 	font-family: var(--font-monospace);
 	font-size: var(--code-size);
@@ -258,6 +258,69 @@ body:not(.mfc-no-fit) .markdown-source-view.mod-cm6 .cm-content .cm-line.HyperMD
 }
 
 .mfc-pv-note {
+	color: var(--text-muted);
+}
+
+/*
+ * SORT preview (` ```jcl preview `): step titles, fields marked in the
+ * records, their legend and the table of how each record's fields read.
+ */
+.mfc-pv-step {
+	color: var(--code-function);
+	font-weight: var(--font-semibold);
+	white-space: pre;
+}
+
+.mfc-pv-step:not(:first-child) {
+	margin-top: var(--size-4-3);
+	padding-top: var(--size-4-2);
+	border-top: 1px dashed var(--background-modifier-border);
+}
+
+.mfc-pv-dropped {
+	opacity: 0.5;
+	text-decoration: line-through;
+}
+
+.mfc-pv-fields {
+	margin: var(--size-4-1) 0;
+	color: var(--text-muted);
+}
+
+.mfc-pv-field {
+	white-space: pre;
+}
+
+.mfc-pv-swatch {
+	color: var(--text-normal);
+	padding: 0 2px;
+	border-radius: 2px;
+}
+
+.mfc-pv-f0 { background: rgba(var(--color-blue-rgb), 0.28); }
+.mfc-pv-f1 { background: rgba(var(--color-orange-rgb), 0.28); }
+.mfc-pv-f2 { background: rgba(var(--color-green-rgb), 0.28); }
+.mfc-pv-f3 { background: rgba(var(--color-purple-rgb), 0.28); }
+.mfc-pv-f4 { background: rgba(var(--color-yellow-rgb), 0.32); }
+.mfc-pv-f5 { background: rgba(var(--color-pink-rgb), 0.28); }
+
+.mfc-preview .mfc-pv-table {
+	border-collapse: collapse;
+	margin: var(--size-4-1) 0 var(--size-4-2);
+	font-size: inherit;
+	width: auto;
+}
+
+.mfc-preview .mfc-pv-table th,
+.mfc-preview .mfc-pv-table td {
+	white-space: pre;
+	padding: 0 var(--size-4-2);
+	border: 1px solid var(--background-modifier-border);
+	text-align: left;
+	font-weight: normal;
+}
+
+.mfc-preview .mfc-pv-table th {
 	color: var(--text-muted);
 }
 

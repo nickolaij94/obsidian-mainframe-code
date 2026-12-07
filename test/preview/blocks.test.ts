@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fenceLangAt, plainSource, findCobolFences, findPreviewBlocks, findQuotedFence, normalizeCode, parseFence } from '../../src/preview/blocks';
+import { fenceLangAt, plainSource, findCodeFences, findPreviewBlocks, findQuotedFence, normalizeCode, parseFence } from '../../src/preview/blocks';
 
 const table: Record<string, string> = { cobol: 'cobol', cbl: 'cobol', 'cobol-free': 'cobol-free', jcl: 'jcl' };
 const langOf = (n: string): string | null => table[n.toLowerCase()] ?? null;
@@ -148,14 +148,15 @@ describe('review fixes (quoted blocks)', () => {
 		expect(findPreviewBlocks(lines, langOf)).toEqual([]);
 	});
 
-	it('lists every COBOL fence, with or without preview', () => {
-		const fences = findCobolFences(
+	it('lists every COBOL and JCL fence, with or without preview', () => {
+		const fences = findCodeFences(
 			['> ```cobol', '> 01 A PIC X.', '> ```', '```cbl preview', '01 B PIC X.', '```', '```jcl', '//J JOB', '```'],
 			langOf,
 		);
 		expect(fences).toEqual([
 			{ fenceLine: 0, closeLine: 2, code: '01 A PIC X.', preview: false, quoted: true },
 			{ fenceLine: 3, closeLine: 5, code: '01 B PIC X.', preview: true, quoted: false },
+			{ fenceLine: 6, closeLine: 8, code: '//J JOB', preview: false, quoted: false },
 		]);
 	});
 });
@@ -244,10 +245,12 @@ describe('findQuotedFence (no section info: match the whole rendered quote)', ()
 		expect(findQuotedFence(marked, langOf, quote('note', 'Layout', ['01 R PIC X.']))).toBeUndefined();
 	});
 
-	it('only returns COBOL blocks, at the rendered position', () => {
-		const mixed = ['> [!note] N', '> ```jcl', '> //A JOB', '> ```', '> ```cobol preview', '> 01 R PIC X.', '> ```'];
-		expect(findQuotedFence(mixed, langOf, quote('note', 'N', ['//A JOB', '01 R PIC X.'], 0))).toBeUndefined();
-		expect(findQuotedFence(mixed, langOf, quote('note', 'N', ['//A JOB', '01 R PIC X.'], 1))).toMatchObject({ fenceLine: 4 });
+	it('only returns COBOL and JCL blocks, at the rendered position', () => {
+		const mixed = ['> [!note] N', '> ```jcl', '> //A JOB', '> ```', '> ```cobol preview', '> 01 R PIC X.', '> ```', '> ```text', '> x', '> ```'];
+		const codes = ['//A JOB', '01 R PIC X.', 'x'];
+		expect(findQuotedFence(mixed, langOf, quote('note', 'N', codes, 0))).toMatchObject({ fenceLine: 1, preview: false });
+		expect(findQuotedFence(mixed, langOf, quote('note', 'N', codes, 2))).toBeUndefined();
+		expect(findQuotedFence(mixed, langOf, quote('note', 'N', codes, 1))).toMatchObject({ fenceLine: 4 });
 	});
 
 	it('normalizes code the way the rendered block is read', () => {
@@ -296,5 +299,40 @@ describe('plainSource (text pasted into a block)', () => {
 
 	it('leaves other text alone, including 00a0', () => {
 		expect(plainSource("01 R PIC X VALUE '00a0'.")).toBe("01 R PIC X VALUE '00a0'.");
+	});
+});
+
+describe('JCL preview blocks', () => {
+	it('collects every sortin block above, nearest first, then one right after', () => {
+		const lines = [
+			'```sortin',
+			'OLD',
+			'```',
+			'```sortin dsn=my.data lrecl=20',
+			'NEW',
+			'```',
+			'```jcl preview',
+			'  SORT FIELDS=COPY',
+			'```',
+			'```sortin recfm=fb',
+			'AFTER',
+			'```',
+		];
+		const [block] = findPreviewBlocks(lines, langOf);
+		expect(block).toMatchObject({ lang: 'jcl', fenceLine: 6, code: '  SORT FIELDS=COPY' });
+		expect(block!.inputs).toEqual([
+			{ text: 'NEW', dsn: 'MY.DATA', lrecl: 20 },
+			{ text: 'OLD' },
+			{ text: 'AFTER', recfm: 'FB' },
+		]);
+	});
+
+	it('shares one sortin block between several jobs and ignores JCL without preview', () => {
+		const lines = ['```sortin', 'R', '```', '```jcl preview', 'A', '```', 'text', '```jcl', 'B', '```', '```jcl preview', 'C', '```'];
+		const blocks = findPreviewBlocks(lines, langOf);
+		expect(blocks.map((b) => [b.code, b.inputs])).toEqual([
+			['A', [{ text: 'R' }]],
+			['C', [{ text: 'R' }]],
+		]);
 	});
 });

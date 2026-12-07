@@ -1,8 +1,8 @@
 import { MarkdownRenderChild, type MarkdownPostProcessorContext, type Plugin } from 'obsidian';
 import { langFromName } from '../languages';
 import {
-	type CobolFence,
-	findCobolFences,
+	type CodeFence,
+	findCodeFences,
 	findPreviewBlocks,
 	findQuotedFence,
 	normalizeCode,
@@ -10,7 +10,7 @@ import {
 	type PreviewBlock,
 	type RenderedQuote,
 } from './blocks';
-import { buildPreview, type PreviewModel } from './model';
+import { modelFor } from './build';
 import { renderPanel } from './panel';
 
 /** The note's lines and the line range of the section being rendered. */
@@ -23,16 +23,6 @@ export interface SectionLines {
 type PreviewHook = (ctx: MarkdownPostProcessorContext, pre: HTMLElement, section: SectionLines | null) => void;
 
 const children = new WeakMap<HTMLElement, MarkdownRenderChild>();
-
-function modelFor(block: PreviewBlock): PreviewModel {
-	return buildPreview({
-		code: block.code,
-		format: block.lang === 'cobol-free' ? 'free' : 'fixed',
-		names: block.names,
-		sample: block.sample?.text,
-		extraSample: block.extraSample,
-	});
-}
 
 const sameCode = (a: PreviewBlock, b: PreviewBlock) => a.code === b.code && a.lang === b.lang;
 
@@ -64,17 +54,17 @@ function containerOf(pre: HTMLElement): Element | null {
 }
 
 /**
- * The note's COBOL block that `pre` shows, when its section does not start
+ * The note's COBOL or JCL block that `pre` shows, when its section does not start
  * at the fence (a block inside a callout or blockquote, rendered on its
- * own). Matches by code against every COBOL block, with or without
+ * own). Matches by code against every COBOL and JCL block, with or without
  * `preview`, and by position among blocks with the same code. Without
  * section info (Live Preview callouts), repeated code is told apart by the
  * whole quote around it. Returns nothing when it cannot tell which block
  * this is: no panel beats the wrong panel.
  */
-function locateFence(lines: string[], pre: HTMLElement, section: SectionLines | null): CobolFence | undefined {
+function locateFence(lines: string[], pre: HTMLElement, section: SectionLines | null): CodeFence | undefined {
 	const code = codeOf(pre);
-	let same = findCobolFences(lines, langFromName).filter((f) => normalizeCode(f.code) === code);
+	let same = findCodeFences(lines, langFromName).filter((f) => normalizeCode(f.code) === code);
 	if (section) same = same.filter((f) => f.fenceLine >= section.lineStart && f.closeLine <= section.lineEnd);
 	if (same.length === 1) return same[0];
 	if (same.length === 0) return undefined;
@@ -98,7 +88,10 @@ function renderedQuote(box: Element, pre: HTMLElement): RenderedQuote {
 	};
 }
 
-/** Hook for COBOL blocks in Reading view: adds a layout panel under ` ```cobol preview ` blocks. */
+/**
+ * Hook for COBOL and JCL blocks in Reading view: adds a panel under
+ * ` ```cobol preview ` (record layouts) and ` ```jcl preview ` (SORT runs) blocks.
+ */
 export function createReadingPreview(plugin: Plugin): PreviewHook {
 	const attach = (
 		ctx: MarkdownPostProcessorContext,
