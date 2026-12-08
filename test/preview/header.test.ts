@@ -1,5 +1,5 @@
 import { EditorSelection, EditorState } from '@codemirror/state';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { headerInsert, headerTransaction, WS_HEADER } from '../../src/preview/header';
 
 const table: Record<string, string> = { cobol: 'cobol', cbl: 'cobol', 'cobol-free': 'cobol-free', jcl: 'jcl' };
@@ -18,6 +18,8 @@ describe('headerInsert', () => {
 		['before the closing fence', ['```cobol preview', '```'], 0],
 		['for a tilde fence with an alias and names', ['~~~cbl preview=H1,DETAIL', '~~~'], 0],
 		['with other fence words', ['```cobol ruler preview'], 0],
+		['before blank lines and the closing fence', ['```cobol preview', '', '', '```'], 0],
+		['before blank lines at the end of the note', ['```cobol preview', '', ''], 0],
 	])('inserts the header %s', (_case, lines, at) => {
 		expect(headerInsert(lines, at, langOf)).toBe(INSERT);
 	});
@@ -30,6 +32,7 @@ describe('headerInsert', () => {
 		['a block that already has code', ['```cobol preview', '01 R PIC X.'], 0],
 		['a block whose next line is a different fence marker', ['```cobol preview', '~~~'], 0],
 		['a list item', ['- item'], 0],
+		['a block with code after a blank first line', ['```cobol preview', '', '       01 R.', '```'], 0],
 		['a fence-like line inside another block', ['```markdown', '```cobol preview', '```'], 1],
 		['a closing fence', ['```cobol preview', '01 X.', '```'], 2],
 	])('leaves Enter alone on %s', (_case, lines, at) => {
@@ -61,6 +64,21 @@ describe('headerTransaction', () => {
 
 	it('leaves Enter alone with a selection', () => {
 		expect(headerTransaction(stateWith(EditorSelection.single(3, fenceEnd)), langOf)).toBeNull();
+	});
+
+	it('leaves an existing block whose first line is blank alone', () => {
+		const state = EditorState.create({ doc: '```cobol preview\n\n       01 R.\n```', selection: { anchor: fenceEnd } });
+		expect(headerTransaction(state, langOf)).toBeNull();
+	});
+
+	it('reads only the line under the cursor when it is not a fence', () => {
+		const doc = Array.from({ length: 2000 }, (_, i) => `line ${i}`).join('\n');
+		const at = doc.indexOf('line 1000') + 'line 1000'.length;
+		const state = EditorState.create({ doc, selection: { anchor: at } });
+		const line = vi.spyOn(state.doc, 'line');
+		const iterLines = vi.spyOn(state.doc, 'iterLines');
+		expect(headerTransaction(state, langOf)).toBeNull();
+		expect(line.mock.calls.length + iterLines.mock.calls.length).toBe(0);
 	});
 
 	it('leaves Enter alone with several cursors', () => {
