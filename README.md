@@ -82,6 +82,12 @@ You can add more fence names in the settings.
 | Shrink to fit                | On                  | Shrink the code font in narrow views so 80 columns fit.       |
 | Smallest font size           | 9px                 | Shrink to fit never goes below this. Can make even smaller.   |
 | More COBOL / JCL fence names | `cbl, cob, cpy` / – | Extra fence names for each language.                          |
+| Tab moves to column stops    | On                  | Tab and Shift+Tab move between column stops in `cobol` and `jcl` blocks. |
+| Add WORKING-STORAGE header to new preview blocks | On | Enter after a new ` ```cobol preview ` fence writes the section header in column 8. |
+
+## Tab stops
+
+In ` ```cobol ` and ` ```jcl ` blocks, Tab moves the cursor to the next column stop, padding with spaces, and Shift+Tab moves it back (deleting the spaces if nothing else is in the way). Space and Backspace still move one column. COBOL stops are columns 7, 8, 12, then every 4 columns to 72, and 73. JCL stops are columns 3, 11, 17, 72 and 73. Past the last stop Tab does nothing instead of inserting a tab character. Tab works as usual everywhere else: outside these blocks, on fence lines, in `cobol-free` blocks, in blocks inside quotes, callouts or lists (the fence must start in column 1), and when text is selected, where Obsidian's own indenting applies.
 
 ## Column ruler
 
@@ -98,6 +104,8 @@ The ruler is 80 columns wide and uses the code font, so its marks line up with t
 ## Layout preview
 
 See what a report program prints without compiling it. Add `preview` to a COBOL block's opening fence and a panel under the block shows the printed lines, built from the program's own data definitions. Each record gets its name and length in bytes, a column ruler and its lines. Blocks without `preview` look exactly as before.
+
+In a new block, pressing Enter after ` ```cobol preview ` writes `WORKING-STORAGE SECTION.` in column 8 and puts the cursor in column 8 of the next line, ready for your `01` levels. Turn this off under **Preview** in the plugin's settings.
 
 ````markdown
 ```cobol preview

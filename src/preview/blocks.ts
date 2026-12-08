@@ -164,7 +164,7 @@ export function plainSource(text: string): string {
 }
 
 /** Whether `line` closes a fence opened with `marker` (up to three spaces of indent). */
-function closesFence(line: string, marker: string): boolean {
+export function closesFence(line: string, marker: string): boolean {
 	const t = line.trimEnd().replace(/^ {0,3}/, '');
 	return t.length >= marker.length && [...t].every((c) => c === marker[0]);
 }
@@ -189,6 +189,21 @@ export function fenceLangAt(rawLines: string[], at: number): string | null {
 		}
 	}
 	return null;
+}
+
+/** Whether line `at` (0-based) opens a top-level fenced block, not closing one or sitting inside one. */
+export function isOpeningFence(rawLines: string[], at: number): boolean {
+	let open: FenceInfo | null = null;
+	for (let i = 0; i <= at && i < rawLines.length; i++) {
+		const line = rawLines[i]!.replace(/\r$/, '');
+		if (open) {
+			if (closesFence(line, open.marker)) open = null;
+		} else {
+			open = parseFence(line);
+			if (open && i === at) return true;
+		}
+	}
+	return false;
 }
 
 /** First line of the quote holding line `i`. */

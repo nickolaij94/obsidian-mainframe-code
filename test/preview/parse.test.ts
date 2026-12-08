@@ -392,3 +392,29 @@ describe('header divisions: a quote in a comment entry', () => {
 		expect(names(f.records)).toEqual(['L']);
 	});
 });
+
+describe('invalid level numbers', () => {
+	// Level 0 once looped forever (and froze Obsidian) while 01 was being typed.
+	it('skips level 0 with a warning instead of hanging', () => {
+		const { records, warnings } = parse('WORKING-STORAGE SECTION.\n0');
+		expect(records).toEqual([]);
+		expect(warnings).toEqual([{ message: 'Line 2: invalid level number 0; entry skipped', line: 2 }]);
+	});
+
+	it('skips level 00 after other records, keeping them', () => {
+		const { records, warnings } = parse('01 R. 05 A PIC X.\n00 B PIC X.');
+		expect(names(records)).toEqual(['R']);
+		expect(names(records[0].children)).toEqual(['A']);
+		expect(warnings).toEqual([{ message: 'Line 2: invalid level number 00; entry skipped', line: 2 }]);
+	});
+
+	it('skips levels outside 01-49, 66, 77 and 88', () => {
+		const { records, warnings } = parse('01 R.\n50 A PIC X.\n78 B PIC X.\n99 C PIC X.\n05 D PIC X.');
+		expect(names(records[0].children)).toEqual(['D']);
+		expect(warnings.map((w) => w.message)).toEqual([
+			'Line 2: invalid level number 50; entry skipped',
+			'Line 3: invalid level number 78; entry skipped',
+			'Line 4: invalid level number 99; entry skipped',
+		]);
+	});
+});

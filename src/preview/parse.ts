@@ -276,9 +276,18 @@ export function parseDataItems(tokens: Token[]): { records: DataItem[]; warnings
 		}
 		const level = Number(head.text);
 		if (level === 66 || level === 88 || section === null) continue;
+		// Only 01-49 and 77 describe storage. Level 0 shows up while 01 is
+		// being typed, and must not reach the stack walk below.
+		if (!(level >= 1 && level <= 49) && level !== 77) {
+			warnings.push({
+				message: `Line ${head.line}: invalid level number ${head.text}; entry skipped`,
+				line: head.line,
+			});
+			continue;
+		}
 
 		if (level === 1 || level === 77) stack = [];
-		else while ((stack[stack.length - 1]?.level ?? 0) >= level) stack.pop();
+		else while (stack.length > 0 && stack[stack.length - 1]!.level >= level) stack.pop();
 		let parent = stack[stack.length - 1];
 		// An elementary item (with a PICTURE) cannot have subordinates.
 		if (parent?.picture) {

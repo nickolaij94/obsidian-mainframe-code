@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fenceLangAt, plainSource, findCodeFences, findPreviewBlocks, findQuotedFence, normalizeCode, parseFence } from '../../src/preview/blocks';
+import { fenceLangAt, plainSource, findCodeFences, findPreviewBlocks, findQuotedFence, isOpeningFence, normalizeCode, parseFence } from '../../src/preview/blocks';
 
 const table: Record<string, string> = { cobol: 'cobol', cbl: 'cobol', 'cobol-free': 'cobol-free', jcl: 'jcl' };
 const langOf = (n: string): string | null => table[n.toLowerCase()] ?? null;
@@ -334,5 +334,31 @@ describe('JCL preview blocks', () => {
 			['A', [{ text: 'R' }]],
 			['C', [{ text: 'R' }]],
 		]);
+	});
+});
+
+describe('isOpeningFence', () => {
+	const lines = ['# T', '```cobol', '01 R.', '```', '```markdown', '```cobol preview', '```', '~~~jcl'];
+
+	it('is true on an opening fence', () => {
+		expect(isOpeningFence(lines, 1)).toBe(true);
+	});
+
+	it('is false on its closing fence', () => {
+		expect(isOpeningFence(lines, 3)).toBe(false);
+	});
+
+	it('is false on a fence-like line inside another block', () => {
+		expect(isOpeningFence(lines, 5)).toBe(false);
+	});
+
+	it('is true on the next opener after a closed block', () => {
+		expect(isOpeningFence(lines, 4)).toBe(true);
+		expect(isOpeningFence(lines, 7)).toBe(true);
+	});
+
+	it('is false outside any fence', () => {
+		expect(isOpeningFence(lines, 0)).toBe(false);
+		expect(isOpeningFence(lines, 2)).toBe(false);
 	});
 });

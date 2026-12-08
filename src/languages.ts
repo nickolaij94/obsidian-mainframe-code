@@ -47,6 +47,16 @@ export function langFromClassList(classList: DOMTokenList): MainframeLang | null
 	return null;
 }
 
+/** Whether new ```cobol preview blocks get a WORKING-STORAGE header on Enter. */
+export function headerOn(): boolean {
+	return settings.newBlockHeader;
+}
+
+/** Whether Tab and Shift+Tab move between column stops in ```cobol and ```jcl blocks. */
+export function tabStopsOn(): boolean {
+	return settings.tabStops;
+}
+
 /** Whether the column ruler setting is on. */
 export function rulerOn(): boolean {
 	return settings.columnRuler;
