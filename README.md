@@ -82,6 +82,12 @@ You can add more fence names in the settings.
 | Shrink to fit                | On                  | Shrink the code font in narrow views so 80 columns fit.       |
 | Smallest font size           | 9px                 | Shrink to fit never goes below this. Can make even smaller.   |
 | More COBOL / JCL fence names | `cbl, cob, cpy` / – | Extra fence names for each language.                          |
+| Tab moves to column stops    | On                  | Tab and Shift+Tab move between column stops in `cobol` and `jcl` blocks. |
+| Add WORKING-STORAGE header to new preview blocks | On | Enter after a new ` ```cobol preview ` fence writes the section header in column 8. |
+
+## Tab stops
+
+In ` ```cobol ` and ` ```jcl ` blocks, Tab moves the cursor to the next column stop, padding with spaces, and Shift+Tab moves it back (deleting the spaces if nothing else is in the way). Space and Backspace still move one column. COBOL stops are columns 7, 8, 12, then every 4 columns to 72, and 73. JCL stops are columns 3, 11, 17, 72 and 73. Past the last stop Tab does nothing, so no tab character ends up in the code. Elsewhere in the note, and in `cobol-free` blocks, Tab works as usual.
 
 ## Column ruler
 

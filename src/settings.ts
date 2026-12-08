@@ -14,6 +14,7 @@ export interface MainframeCodeSettings {
 	cobolAliases: string;
 	jclAliases: string;
 	newBlockHeader: boolean;
+	tabStops: boolean;
 }
 
 export const DEFAULT_SETTINGS: MainframeCodeSettings = {
@@ -28,6 +29,7 @@ export const DEFAULT_SETTINGS: MainframeCodeSettings = {
 	cobolAliases: 'cbl, cob, cpy',
 	jclAliases: '',
 	newBlockHeader: true,
+	tabStops: true,
 };
 
 /**
@@ -63,6 +65,7 @@ export function sanitizeSettings(raw: unknown): MainframeCodeSettings {
 		cobolAliases: str('cobolAliases', d.cobolAliases, 500),
 		jclAliases: str('jclAliases', d.jclAliases, 500),
 		newBlockHeader: bool('newBlockHeader', d.newBlockHeader),
+		tabStops: bool('tabStops', d.tabStops),
 	};
 }
 
@@ -107,6 +110,12 @@ export class MainframeCodeSettingTab extends PluginSettingTab {
 						desc: 'An ISPF-style ruler (----+----1) above ```cobol and ```jcl blocks. Add `ruler` to a block\'s fence to show it on just that block.',
 						aliases: ['columns', 'ruler', 'cols'],
 						control: { type: 'toggle', key: 'columnRuler', defaultValue: DEFAULT_SETTINGS.columnRuler },
+					},
+					{
+						name: 'Tab moves to column stops',
+						desc: 'In ```cobol and ```jcl blocks, Tab and Shift+Tab move between column stops instead of inserting a tab.',
+						aliases: ['tab', 'indent', 'columns'],
+						control: { type: 'toggle', key: 'tabStops', defaultValue: DEFAULT_SETTINGS.tabStops },
 					},
 					{
 						name: 'Guide strength',
