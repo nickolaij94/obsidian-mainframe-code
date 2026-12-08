@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { headerInsert, WS_HEADER } from '../../src/preview/header';
+
+const table: Record<string, string> = { cobol: 'cobol', cbl: 'cobol', 'cobol-free': 'cobol-free', jcl: 'jcl' };
+const langOf = (n: string): string | null => table[n.toLowerCase()] ?? null;
+
+const INSERT = '\n       WORKING-STORAGE SECTION.\n       ';
+
+describe('headerInsert', () => {
+	it('puts the header in column 8', () => {
+		expect(WS_HEADER.indexOf('W')).toBe(7);
+	});
+
+	it.each([
+		['at the end of the note', ['```cobol preview'], 0],
+		['before a blank line', ['```cobol preview', ''], 0],
+		['before the closing fence', ['```cobol preview', '```'], 0],
+		['for a tilde fence with an alias and names', ['~~~cbl preview=H1,DETAIL', '~~~'], 0],
+		['with other fence words', ['```cobol ruler preview'], 0],
+	])('inserts the header %s', (_case, lines, at) => {
+		expect(headerInsert(lines, at, langOf)).toBe(INSERT);
+	});
+
+	it.each([
+		['a cobol fence without preview', ['```cobol'], 0],
+		['free-format COBOL', ['```cobol-free preview'], 0],
+		['JCL', ['```jcl preview'], 0],
+		['a quoted fence', ['> ```cobol preview'], 0],
+		['a block that already has code', ['```cobol preview', '01 R PIC X.'], 0],
+		['a block whose next line is a different fence marker', ['```cobol preview', '~~~'], 0],
+		['a list item', ['- item'], 0],
+		['a fence-like line inside another block', ['```markdown', '```cobol preview', '```'], 1],
+		['a closing fence', ['```cobol preview', '01 X.', '```'], 2],
+	])('leaves Enter alone on %s', (_case, lines, at) => {
+		expect(headerInsert(lines, at, langOf)).toBeNull();
+	});
+});
