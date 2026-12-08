@@ -87,7 +87,7 @@ You can add more fence names in the settings.
 
 ## Tab stops
 
-In ` ```cobol ` and ` ```jcl ` blocks, Tab moves the cursor to the next column stop, padding with spaces, and Shift+Tab moves it back (deleting the spaces if nothing else is in the way). Space and Backspace still move one column. COBOL stops are columns 7, 8, 12, then every 4 columns to 72, and 73. JCL stops are columns 3, 11, 17, 72 and 73. Past the last stop Tab does nothing, so no tab character ends up in the code. Elsewhere in the note, and in `cobol-free` blocks, Tab works as usual.
+In ` ```cobol ` and ` ```jcl ` blocks, Tab moves the cursor to the next column stop, padding with spaces, and Shift+Tab moves it back (deleting the spaces if nothing else is in the way). Space and Backspace still move one column. COBOL stops are columns 7, 8, 12, then every 4 columns to 72, and 73. JCL stops are columns 3, 11, 17, 72 and 73. Past the last stop Tab does nothing instead of inserting a tab character. Tab works as usual everywhere else: outside these blocks, on fence lines, in `cobol-free` blocks, in blocks inside quotes, callouts or lists (the fence must start in column 1), and when text is selected, where Obsidian's own indenting applies.
 
 ## Column ruler
 
