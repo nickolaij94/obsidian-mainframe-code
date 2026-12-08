@@ -99,6 +99,8 @@ The ruler is 80 columns wide and uses the code font, so its marks line up with t
 
 See what a report program prints without compiling it. Add `preview` to a COBOL block's opening fence and a panel under the block shows the printed lines, built from the program's own data definitions. Each record gets its name and length in bytes, a column ruler and its lines. Blocks without `preview` look exactly as before.
 
+In a new block, pressing Enter after ` ```cobol preview ` writes `WORKING-STORAGE SECTION.` in column 8 and puts the cursor in column 8 of the next line, ready for your `01` levels. Turn this off under **Preview** in the plugin's settings.
+
 ````markdown
 ```cobol preview
        WORKING-STORAGE SECTION.

@@ -1,3 +1,4 @@
+import type { EditorState, TransactionSpec } from '@codemirror/state';
 import { closesFence, isOpeningFence, parseFence } from './blocks';
 
 /**
@@ -27,4 +28,28 @@ export function headerInsert(lines: string[], at: number, langOf: (name: string)
 	if (next !== undefined && next.trim() !== '' && !closesFence(next, info.marker)) return null;
 	if (!isOpeningFence(lines, at)) return null;
 	return `\n${WS_HEADER}\n${AREA_A}`;
+}
+
+/**
+ * The edit Enter makes instead of a plain newline, or null to leave Enter to
+ * the editor. Needs one cursor, no selection, at the end of its line. Only
+ * the lines up to the one after the cursor are read, not the whole note.
+ */
+export function headerTransaction(state: EditorState, langOf: (name: string) => string | null): TransactionSpec | null {
+	const ranges = state.selection.ranges;
+	if (ranges.length !== 1 || !ranges[0]!.empty) return null;
+	const head = ranges[0]!.head;
+	const line = state.doc.lineAt(head);
+	if (head !== line.to) return null;
+	const lines: string[] = [];
+	for (let n = 1; n <= Math.min(line.number + 1, state.doc.lines); n++) lines.push(state.doc.line(n).text);
+	const insert = headerInsert(lines, line.number - 1, langOf);
+	if (insert === null) return null;
+	return {
+		changes: { from: head, insert },
+		selection: { anchor: head + insert.length },
+		scrollIntoView: true,
+		// The same user event as CodeMirror's own Enter, so undo treats it alike.
+		userEvent: 'input',
+	};
 }

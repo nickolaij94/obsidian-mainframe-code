@@ -1,5 +1,6 @@
+import { EditorSelection, EditorState } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
-import { headerInsert, WS_HEADER } from '../../src/preview/header';
+import { headerInsert, headerTransaction, WS_HEADER } from '../../src/preview/header';
 
 const table: Record<string, string> = { cobol: 'cobol', cbl: 'cobol', 'cobol-free': 'cobol-free', jcl: 'jcl' };
 const langOf = (n: string): string | null => table[n.toLowerCase()] ?? null;
@@ -33,5 +34,37 @@ describe('headerInsert', () => {
 		['a closing fence', ['```cobol preview', '01 X.', '```'], 2],
 	])('leaves Enter alone on %s', (_case, lines, at) => {
 		expect(headerInsert(lines, at, langOf)).toBeNull();
+	});
+});
+
+describe('headerTransaction', () => {
+	const doc = '```cobol preview\n```';
+	const fenceEnd = '```cobol preview'.length;
+	const stateWith = (selection: EditorSelection) =>
+		EditorState.create({ doc, selection, extensions: EditorState.allowMultipleSelections.of(true) });
+
+	it('writes the header and leaves the cursor in column 8 of the next line', () => {
+		const state = stateWith(EditorSelection.single(fenceEnd));
+		const spec = headerTransaction(state, langOf);
+		expect(spec).not.toBeNull();
+		const after = state.update(spec!).state;
+		expect(after.doc.toString()).toBe('```cobol preview\n       WORKING-STORAGE SECTION.\n       \n```');
+		const head = after.selection.main.head;
+		const line = after.doc.lineAt(head);
+		expect(line.number).toBe(3);
+		expect(head - line.from).toBe(7);
+	});
+
+	it('leaves Enter alone with the cursor in the middle of the fence', () => {
+		expect(headerTransaction(stateWith(EditorSelection.single(5)), langOf)).toBeNull();
+	});
+
+	it('leaves Enter alone with a selection', () => {
+		expect(headerTransaction(stateWith(EditorSelection.single(3, fenceEnd)), langOf)).toBeNull();
+	});
+
+	it('leaves Enter alone with several cursors', () => {
+		const two = EditorSelection.create([EditorSelection.cursor(fenceEnd), EditorSelection.cursor(doc.length)]);
+		expect(headerTransaction(stateWith(two), langOf)).toBeNull();
 	});
 });

@@ -13,6 +13,7 @@ export interface MainframeCodeSettings {
 	minFontSize: number;
 	cobolAliases: string;
 	jclAliases: string;
+	newBlockHeader: boolean;
 }
 
 export const DEFAULT_SETTINGS: MainframeCodeSettings = {
@@ -26,6 +27,7 @@ export const DEFAULT_SETTINGS: MainframeCodeSettings = {
 	minFontSize: 9,
 	cobolAliases: 'cbl, cob, cpy',
 	jclAliases: '',
+	newBlockHeader: true,
 };
 
 /**
@@ -60,6 +62,7 @@ export function sanitizeSettings(raw: unknown): MainframeCodeSettings {
 		minFontSize: num('minFontSize', d.minFontSize, 6, 14),
 		cobolAliases: str('cobolAliases', d.cobolAliases, 500),
 		jclAliases: str('jclAliases', d.jclAliases, 500),
+		newBlockHeader: bool('newBlockHeader', d.newBlockHeader),
 	};
 }
 
@@ -156,6 +159,18 @@ export class MainframeCodeSettingTab extends PluginSettingTab {
 							defaultValue: DEFAULT_SETTINGS.minFontSize,
 							displayFormat: (v) => `${v}px`,
 						},
+					},
+				],
+			},
+			{
+				type: 'group',
+				heading: 'Preview',
+				items: [
+					{
+						name: 'Add WORKING-STORAGE header to new preview blocks',
+						desc: 'Pressing Enter after a new ```cobol preview fence writes WORKING-STORAGE SECTION. in column 8.',
+						aliases: ['section', 'template', 'snippet'],
+						control: { type: 'toggle', key: 'newBlockHeader', defaultValue: DEFAULT_SETTINGS.newBlockHeader },
 					},
 				],
 			},
